@@ -28,7 +28,7 @@ test('CMD launcher runs from another working directory, handles spaces and prese
     });
     assert.equal(result.status, exitCode === 0 ? 0 : 1, result.stdout + result.stderr);
     assert.equal(result.stderr, '');
-    assert.equal(fs.readFileSync(marker, 'utf8').trim(), source);
+    assert.equal(fs.realpathSync.native(fs.readFileSync(marker, 'utf8').trim()), fs.realpathSync.native(source));
     if (exitCode) assert.match(result.stdout, /instalação não foi concluída/);
   }
 });
