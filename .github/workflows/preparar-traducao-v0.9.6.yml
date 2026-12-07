@@ -1,0 +1,32 @@
+name: Preparar instalador Ponte 0.9.6
+on:
+  push:
+    branches: [release/ponte-traducao-0.9.6]
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop/translation-windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run package:windows
+      - name: Preparar release e enviar ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'dist/Ponte-Traducao-Windows.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne ((Get-Content "$zip.sha256") -split '\s+')[0]) { throw 'Checksum incorreto' }
+          gh release create ponte-traducao-v0.9.6 $zip "$zip.sha256" --draft --target 30799e63cd9c4498368af223f7e3fbfbb2e17ff9 --title "Ponte - Tradução ao vivo para Windows 0.9.6" --notes "Entre com Sign in e autorize este computador. Extraia o ZIP e execute Instalar.cmd."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
