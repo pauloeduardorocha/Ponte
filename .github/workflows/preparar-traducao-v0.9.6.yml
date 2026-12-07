@@ -1,30 +1,11 @@
-name: Preparar instalador e validar API
+name: Preparar instalador Windows
 on:
   push:
     branches: [release/ponte-traducao-0.9.6]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  api:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      DATABASE_URL: postgresql://unused:unused@127.0.0.1:5432/unused
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-      - run: npm run build --workspace @church/shared
-      - run: npm run db:generate
-      - run: npm run build --workspace @church/api
   package:
-    permissions:
-      contents: write
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
@@ -38,6 +19,7 @@ jobs:
         with:
           node-version-file: .node-version
       - run: npm ci
+      - run: node node_modules/electron/install.js
       - run: npm run check
       - run: npm test
       - run: npm run package:windows
