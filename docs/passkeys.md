@@ -1,6 +1,6 @@
 # Passkeys no Ponte
 
-Em **Minha conta → Biometria e passkeys**, indique o nome do dispositivo e confirme a senha atual para registar uma passkey. No login, selecione **Entrar com biometria ou passkey**. O sistema escolhe impressão digital, reconhecimento facial ou PIN. O fluxo funciona no navegador e no PWA instalado, com suporte do sistema operativo e navegador. A senha continua disponível.
+Em **Minha conta → Biometria e passkeys**, indique o nome do dispositivo e confirme a senha atual para registar uma passkey. No login, selecione **Entrar com biometria ou passkey**. O sistema escolhe impressão digital, reconhecimento facial ou PIN. O fluxo funciona no navegador e no PWA instalado, com suporte do sistema operativo e navegador. A senha continua disponível e fica oculta por padrão. O ícone de olho no campo de senha alterna a visibilidade.
 
 ## Configuração e publicação
 

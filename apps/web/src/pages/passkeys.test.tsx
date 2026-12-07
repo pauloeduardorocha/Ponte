@@ -138,6 +138,16 @@ describe('Passkeys in login and account', () => {
     fireEvent.change(screen.getByLabelText('Palavra-passe'), {
       target: { value: 'current-password' },
     });
+    const password = screen.getByLabelText('Palavra-passe');
+    expect(password).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar palavra-passe' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('current-password');
+    expect(getAccessToken()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar palavra-passe' }));
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveValue('current-password');
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(

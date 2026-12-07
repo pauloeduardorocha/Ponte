@@ -3,7 +3,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Alert, Box, Button, Link, Stack, TextField } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  IconButton,
+  InputAdornment,
+  Link,
+  Stack,
+  TextField,
+} from '@mui/material';
+import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
+import VisibilityOffRounded from '@mui/icons-material/VisibilityOffRounded';
 import TranslateRounded from '@mui/icons-material/TranslateRounded';
 import { useLiveTranslation } from '../lib/live-translation';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
@@ -34,6 +45,7 @@ export function LoginPage() {
   useLocale();
   const translation = useLiveTranslation({ publicAccess: true });
   const { login, loginWithPasskey, signOutNotice, sessionError } = useAuth();
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [automaticPasskey] = useState(shouldStartPasskeyLogin);
   const [passkeyFailed, setPasskeyFailed] = useState(false);
@@ -135,11 +147,31 @@ export function LoginPage() {
           />
           <TextField
             label={translate('Senha')}
-            type="password"
+            type={passwordVisible ? 'text' : 'password'}
             autoComplete="current-password"
             fullWidth
             error={Boolean(formState.errors.password)}
             helperText={translate(formState.errors.password?.message ?? '')}
+            sx={{ '& input::-ms-reveal': { display: 'none' } }}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      type="button"
+                      edge="end"
+                      aria-label={translate(
+                        passwordVisible ? 'Ocultar senha' : 'Mostrar senha',
+                      )}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => setPasswordVisible((visible) => !visible)}
+                    >
+                      {passwordVisible ? <VisibilityOffRounded /> : <VisibilityRounded />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              },
+            }}
             {...register('password')}
           />
           <Button
