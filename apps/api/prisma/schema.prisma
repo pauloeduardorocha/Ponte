@@ -6,6 +6,11 @@ generator client {
 model LiveTranslation {
   id              String    @id @db.VarChar(20)
   deviceTokenHash String    @db.VarChar(64)
+  oauthDevice     Boolean   @default(false)
+  grantHash       String?   @db.VarChar(64)
+  grantChallenge  String?   @db.VarChar(43)
+  grantRedirect   String?   @db.VarChar(128)
+  grantExpires    DateTime? @db.Timestamptz(6)
   sessionId       String?   @db.Uuid
   audienceUrl     String?   @db.VarChar(512)
   expiresAt       DateTime? @db.Timestamptz(6)

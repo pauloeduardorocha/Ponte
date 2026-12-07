@@ -17,6 +17,7 @@ describe('Live translation discovery and publication', () => {
     liveTranslation: {
       findUnique: jest.fn(),
       upsert: jest.fn(),
+      count: jest.fn(),
       updateMany: jest.fn(),
     },
   };
@@ -93,6 +94,86 @@ describe('Live translation discovery and publication', () => {
     await expect(
       service.publish(dto, 'Bearer ' + token),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+  it('binds a one-time grant to the verifier, callback and expiration', async () => {
+    const verifier = 'x'.repeat(43),
+      challenge = createHash('sha256').update(verifier).digest('base64url');
+    const redirect_uri = 'http://127.0.0.1:49152/oauth/callback';
+    const { code } = await service.consent({
+      code_challenge: challenge,
+      redirect_uri,
+    });
+    const grantHash = createHash('sha256').update(code).digest('hex');
+    expect(db.liveTranslation.upsert.mock.calls[0]![0].update).toMatchObject({
+      grantHash,
+      grantChallenge: challenge,
+      grantRedirect: redirect_uri,
+    });
+    const dto = {
+      code,
+      code_verifier: verifier,
+      redirect_uri,
+      grant_type: 'authorization_code',
+      client_id: 'ponte-windows',
+    };
+    db.liveTranslation.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    expect(await service.exchange(dto)).toMatchObject({
+      scope: 'translation',
+      token_type: 'Bearer',
+    });
+    expect(db.liveTranslation.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'church',
+        grantHash,
+        grantChallenge: challenge,
+        grantRedirect: redirect_uri,
+        grantExpires: { gt: expect.any(Date) },
+      },
+      data: expect.objectContaining({ grantHash: null, oauthDevice: true }),
+    });
+    await expect(service.exchange(dto)).rejects.toMatchObject({
+      response: { error: 'invalid_grant' },
+    });
+  });
+  it('only provisions short-lived Gemini sessions for authorized OAuth devices', async () => {
+    db.liveTranslation.findUnique.mockResolvedValue({ deviceTokenHash: hash });
+    const request = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(Response.json({ name: 'auth_tokens/test' }));
+    try {
+      db.liveTranslation.count.mockResolvedValueOnce(0).mockResolvedValue(1);
+      await expect(
+        service.sessionToken('Bearer ' + token, 'secret'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(request).not.toHaveBeenCalled();
+      expect(await service.sessionToken('Bearer ' + token, 'secret')).toEqual({
+        token: 'auth_tokens/test',
+      });
+      const options = request.mock.calls[0]![1]!;
+      expect(JSON.parse(String(options.body))).toMatchObject({
+        uses: 1,
+        fieldMask: 'model',
+      });
+      expect(options.body).not.toContain('secret');
+    } finally {
+      request.mockRestore();
+    }
+  });
+  it('revocation cancels the device, outstanding grants and publication together', async () => {
+    await service.revoke();
+    expect(db.liveTranslation.updateMany).toHaveBeenCalledWith({
+      where: { id: 'church' },
+      data: expect.objectContaining({
+        oauthDevice: false,
+        grantHash: null,
+        grantExpires: null,
+        sessionId: null,
+        expiresAt: null,
+        audienceUrl: null,
+      }),
+    });
   });
   it('only unpublishes the matching device session', async () => {
     db.liveTranslation.findUnique.mockResolvedValue({ deviceTokenHash: hash });

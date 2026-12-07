@@ -84,7 +84,7 @@ app.whenReady().then(async () => {
     assert.match(view.text, /The message reaches everyone/); assert.ok(view.connected); assert.equal(view.codec, 'function'); assert.ok(view.playbackCount > 0); assert.ok(inputBytes > 0); assert.equal(errors.length, 0, JSON.stringify(errors));
     fs.writeFileSync(path.join(process.env.TEMP, 'ponte-translation-pwa.png'), (await audience.webContents.capturePage()).toPNG());
     fs.writeFileSync(path.join(process.env.TEMP, 'ponte-translation-presenter.png'), (await presenter.webContents.capturePage()).toPNG());
-    await presenter.webContents.executeJavaScript("document.getElementById('stop').click()", true); await wait(400);
+    await presenter.webContents.executeJavaScript("document.getElementById('start').click()", true); await wait(400);
     assert.equal((await service.status()).active, false);
     fs.writeFileSync(output, JSON.stringify({ passed: true, pairing: true, publication: true, pwaMenu: true, compressedPlayback: view, inputBytes, withdrawal: true, errors }));
   } catch (error) { fs.writeFileSync(output, JSON.stringify({ error: error.stack })); }

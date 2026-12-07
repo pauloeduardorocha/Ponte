@@ -12,7 +12,7 @@ Para atualizar, termine a transmissão, feche o aplicativo e execute Instalar.cm
 
 O inglês vem aberto por padrão. Escolha o idioma de saída e toque em **Abrir canal** para disponibilizar até três canais de idiomas diferentes. O idioma falado é detectado automaticamente. É preciso ter pelo menos um canal aberto para iniciar a tradução.
 
-Preencha primeiro a chave Gemini e depois a ligação gerada pelo administrador. Escolha o microfone e toque em **Iniciar tradução e publicar**. A captura é única e alimenta uma sessão Gemini por canal; todos os ouvintes do mesmo canal compartilham essa tradução. Cada canal usa a cota da API enquanto traduz.
+Autorize o computador na primeira abertura. Escolha o microfone e toque em **Iniciar tradução e publicar**. A captura é única e alimenta uma sessão Gemini por canal; todos os ouvintes do mesmo canal compartilham essa tradução. Cada canal usa a cota da API enquanto traduz.
 
 Pode abrir e fechar canais durante a transmissão. Um canal novo traduz as próximas palavras, sem reiniciar os demais. Se um canal falhar, use **Reconectar**; os outros continuam funcionando. **Fechar** interrompe apenas aquele canal. Fechar o último para a captura e retira a publicação. **Parar** encerra a tradução e mantém a lista de canais até fechar o aplicativo. Ao reabrir, volta o padrão inglês.
 
@@ -20,9 +20,9 @@ Os canais são três painéis verticais lado a lado. Os espaços inativos ficam 
 
 ## Publicar no Ponte
 
-Um administrador acessa **Comunicação → Aplicativo de tradução**, gera uma ligação e a cola no segundo campo, **Ligação gerada pelo administrador**. A ligação e a chave Gemini ficam somente na memória durante a execução.
+Clique em **Sign in**. Um administrador confirma o pedido no navegador. Nos próximos cultos o aplicativo usa a autorização protegida pelo Windows. A chave permanente do Gemini fica na API. O botão **Revogar computador** no portal desativa a autorização.
 
-O botão **Iniciar tradução e publicar** valida a ligação e publica automaticamente assim que um canal fica ao vivo. O endereço da rede é escolhido automaticamente; não há seleção manual de IP. Se a publicação falhar, **Tentar publicar** repete essa etapa sem reiniciar a captura. O menu aparece na PWA em até um minuto. O Ponte recebe somente o endereço da audiência e confirmações de disponibilidade; áudio, texto e catálogo de canais ficam na rede local.
+O botão **Iniciar tradução e publicar** valida a ligação e publica automaticamente assim que um canal fica ao vivo. O endereço da rede é escolhido automaticamente; não há seleção manual de IP. Durante a tradução, o mesmo botão passa a mostrar **Parar transmissão**. Se a publicação falhar, **Tentar publicar** aparece ao lado da mensagem e repete essa etapa sem reiniciar a captura. O menu aparece na PWA em até um minuto. O Ponte recebe somente o endereço da audiência e confirmações de disponibilidade; áudio, texto e catálogo de canais ficam na rede local.
 
 **Parar transmissão**, fechar o último canal, perder todos os canais por falha ou fechar o aplicativo retira a publicação. Uma falha abrupta do computador expira em até dois minutos. Mantenha o computador ligado; o firewall deve permitir a porta TCP 3210 na rede privada, e o Wi-Fi deve permitir comunicação com esse computador.
 

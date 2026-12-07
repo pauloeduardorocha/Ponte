@@ -10,8 +10,11 @@ let context,
   microphoneLost = false,
   replacingMicrophone = false,
   connected = false;
+let authorized = false, authorizing = false;
+$("connect-device").onclick = () => { window.translator.connectDevice(); };
 let published = false,
   publishing = false,
+  publicationFailed = false,
   translationReady = false,
   channels = [],
   monitorId = null,
@@ -42,28 +45,31 @@ function button(text, handler, label) {
   if (label) element.setAttribute("aria-label", label);
   return element;
 }
+function renderSignIn() {
+  const screen = $("sign-in-screen");
+  const content = $("presenter-content");
+  const signIn = $("connect-device");
+  const wasDisabled = signIn.disabled;
+  const wasVisible = !screen.hidden;
+  screen.hidden = authorized;
+  content.inert = !authorized;
+  signIn.disabled = !connected;
+  if (!authorized && !signIn.disabled && wasDisabled) signIn.focus();
+  if (authorized && wasVisible) {
+    void microphones().catch(() => {});
+    if (connected) $("microphone").focus();
+  }
+}
 function renderActions() {
+  renderSignIn();
   translationReady = channels.some((channel) => channel.state === "live");
-  $("start").textContent = !active
-    ? "Iniciar tradução e publicar"
-    : publishing
-      ? "Publicando…"
-      : published
-        ? "Tradução publicada"
-        : translationReady
-          ? "Tentar publicar"
-          : "Conectando canais…";
-  $("start").disabled =
-    !connected ||
-    !channels.length ||
-    publishing ||
-    (active && (published || !translationReady));
-  $("stop").disabled = !active;
+  $("start").textContent = active ? "Parar transmissão" : "Iniciar tradução e publicar";
+  $("start").disabled = !active && (!connected || !authorized || authorizing || !channels.length);
+  $("retry-publication").hidden = !active || !publicationFailed || published;
+  $("retry-publication").disabled = !connected || !translationReady || publishing;
   $("microphone").disabled = replacingMicrophone || (active && !microphoneLost);
   $("refresh").disabled = $("microphone").disabled;
   $("refresh").textContent = microphoneLost ? "Usar este microfone" : "Atualizar microfones";
-  $("key").disabled = active;
-  $("ponte-config").disabled = active;
 }
 function renderChannels() {
   $("channel-count").textContent = channels.length + " de 3 abertos";
@@ -232,6 +238,8 @@ function stop(message = "Transmissão parada") {
   active = false;
   audioWired = false;
   published = false;
+  publicationFailed = false;
+  $("publication-status").textContent = "";
   monitorId = null;
   window.translator.monitor(null);
   window.translator.stop();
@@ -247,7 +255,7 @@ function stop(message = "Transmissão parada") {
 async function microphones() {
   const devices = await navigator.mediaDevices.enumerateDevices(),
     selected = $("microphone").value;
-  $("microphone").replaceChildren(new Option("Padrão do sistema", ""));
+  $("microphone").replaceChildren(new Option("Microfone padrão", ""));
   for (const device of devices.filter((item) => item.kind === "audioinput"))
     $("microphone").add(
       new Option(
@@ -340,25 +348,14 @@ $("refresh").onclick = async () => {
 };
 $("start").onclick = async () => {
   if (active) {
-    window.translator.publishService();
+    stop();
     return;
   }
   if (!channels.length) {
     $("status").textContent = "Abra pelo menos um canal antes de iniciar.";
     return;
   }
-  const key = $("key").value.trim(),
-    configuration = $("ponte-config").value.trim();
-  if (!key) {
-    $("status").textContent = "Informe sua chave Gemini API.";
-    $("key").focus();
-    return;
-  }
-  if (!configuration) {
-    $("status").textContent = "Cole a ligação gerada pelo administrador.";
-    $("ponte-config").focus();
-    return;
-  }
+  if (!authorized) return;
   channelTexts.clear();
   const token = ++generation;
   active = true;
@@ -388,23 +385,36 @@ $("start").onclick = async () => {
       if (active && token === generation)
         window.translator.audio(new Uint8Array(event.data));
     };
-    await window.translator.startService(key, configuration);
+    await window.translator.startService();
   } catch (error) {
     if (token === generation) stop(error.message);
   }
 };
-$("stop").onclick = () => stop();
+$("retry-publication").onclick = () => window.translator.publishService();
 window.translator.listen((message) => {
   if (message.reconnecting) {
     connected = false;
     publishing = false;
     $("status").textContent = "Reconectando ao servidor local.";
+    $("sign-in-status").textContent = "Reconectando ao servidor local.";
     renderActions();
     return;
   }
   if (message.authenticated) {
     connected = true;
     $("status").textContent = "Pronto para iniciar";
+  }
+  if (typeof message.authorized === "boolean") {
+    authorized = message.authorized;
+    authorizing = Boolean(message.authorizing);
+    $("sign-in-status").textContent = message.deviceError
+      ? "Não foi possível autorizar. Tente novamente."
+      : authorizing
+        ? "Confirme a autorização no navegador."
+        : "";
+    if (authorized && !message.authenticated)
+      $("status").textContent = "Computador autorizado.";
+    renderActions();
   }
   if (Object.hasOwn(message, "audienceUrl"))
     showAudienceUrl(message.audienceUrl);
@@ -428,7 +438,7 @@ window.translator.listen((message) => {
   if (message.serviceError) {
     stop(message.serviceError);
     $("publication-status").textContent =
-      "A transmissão não foi publicada. Confira as chaves e tente novamente.";
+      "A transmissão não foi publicada. Confira a autorização e tente novamente.";
   }
   if (message.viewers !== undefined)
     $("viewers").textContent =
@@ -438,16 +448,18 @@ window.translator.listen((message) => {
     if (publication.published !== undefined) published = publication.published;
     if (publication.publishing !== undefined)
       publishing = publication.publishing;
-    if (publication.error)
+    if (publication.error) {
+      publicationFailed = active;
       $("publication-status").textContent = publication.error;
-    else if (published)
+    } else if (published) {
+      publicationFailed = false;
       $("publication-status").textContent =
         "Publicada no Ponte. Os ouvintes podem entrar pelo Ponte ou pelo link e QR code abaixo.";
+    }
     else if (publishing)
       $("publication-status").textContent = "Publicando a tradução no Ponte…";
-    else if (!active)
-      $("publication-status").textContent =
-        "A publicação será feita ao iniciar a tradução.";
+    else if (!active || !publicationFailed)
+      $("publication-status").textContent = "";
     renderActions();
   }
   if (message.reset && message.channelId) {
@@ -470,6 +482,7 @@ window.translator.listen((message) => {
   }
   if (message.error) {
     connected = false;
+    $("sign-in-status").textContent = message.error;
     stop(message.error);
     return;
   }
@@ -508,4 +521,3 @@ window.translator.listen((message) => {
 });
 window.addEventListener("beforeunload", () => stop());
 renderChannels();
-microphones().catch(() => {});

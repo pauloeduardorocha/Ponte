@@ -45,10 +45,12 @@
   }
   connect();
   window.translator = {
-    startService: async (key, configuration) => {
+    connectDevice: () => { if (authenticated) socket.send(JSON.stringify({ action: 'connect-device' })); },
+    cancelDeviceAuthorization: () => { if (authenticated) socket.send(JSON.stringify({ action: 'cancel-device-authorization' })); },
+    startService: async () => {
       if (!authenticated && socket.readyState < WebSocket.CLOSING) await new Promise(resolve => pending.push(resolve));
       if (!authenticated) throw Error('Página sem autorização. Reabra o aplicativo.');
-      socket.send(JSON.stringify({ action: 'start-service', key, configuration }));
+      socket.send(JSON.stringify({ action: 'start-service' }));
     },
     monitor: id => {
       monitorChannel = id;

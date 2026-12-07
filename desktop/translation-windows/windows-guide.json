@@ -6,7 +6,7 @@
       "title": "Antes de começar",
       "steps": [
         "Separe um computador com Windows 10 ou 11, microfone e acesso à internet. Conecte-o à rede da igreja e à tomada.",
-        "Tenha a ajuda de um administrador do Ponte para gerar a ligação do aplicativo e fornecer uma chave Gemini válida. Essas são duas informações diferentes; não as compartilhe com os ouvintes.",
+        "Na primeira utilização, peça a um administrador do Ponte para autorizar este computador.",
         "Faça um teste antes do culto com um celular no Wi-Fi da igreja e fones de ouvido. A internet é necessária no computador para fazer a tradução."
       ]
     },
@@ -22,12 +22,12 @@
       ]
     },
     {
-      "title": "2. Informar as duas chaves",
+      "title": "2. Ligar o computador ao Ponte",
       "steps": [
         "Abra o atalho Ponte - Tradução. O aplicativo verifica novas versões ao iniciar. Você também pode usar Ajuda → Verificar atualizações.",
-        "No primeiro campo, Chave Gemini API, cole a chave fornecida pelo responsável. Ela é usada para gerar a tradução.",
-        "No Ponte, um administrador abre Comunicação → Aplicativo de tradução, gera uma ligação para o computador e copia. Cole esse conteúdo no segundo campo, Ligação gerada pelo administrador. Gerar outra ligação revoga a anterior.",
-        "As duas chaves ficam somente na memória durante o uso. Não as compartilhe com os ouvintes. A ligação é validada quando você inicia a transmissão."
+        "Clique em Sign in. O navegador padrão abre o portal da igreja.",
+        "Entre no Ponte e confirme Autorizar computador. Volte ao aplicativo quando o navegador indicar que pode fechar a aba.",
+        "O perfil do Windows guarda a autorização para os próximos cultos. Autorizar outro computador substitui o anterior."
       ]
     },
     {
@@ -42,9 +42,9 @@
     {
       "title": "4. Iniciar e publicar com um botão",
       "steps": [
-        "Com as duas chaves preenchidas, o microfone escolhido e um canal aberto, clique em Iniciar tradução e publicar. O aplicativo conecta os canais e publica no Ponte assim que um deles estiver ao vivo.",
+        "Após autorizar o computador, escolha o microfone, abra um canal e clique em Iniciar tradução e publicar.",
         "O endereço de rede é escolhido automaticamente; não é necessário escolher o IP. Mantenha o computador conectado ao Wi-Fi ou à rede da igreja.",
-        "Se a tradução iniciar mas a publicação falhar, confira a mensagem e use Tentar publicar no mesmo botão. Isso repete a publicação sem reiniciar o microfone nem os canais.",
+        "Se a tradução iniciar mas a publicação falhar, clique em Tentar publicar ao lado da mensagem. Isso repete a publicação sem reiniciar o microfone nem os canais.",
         "O menu Tradução ao vivo aparece no Ponte em até um minuto após a publicação. Para compartilhar diretamente, use Copiar link ou o QR code exibido ao lado: ambos abrem a mesma página de canais para ouvintes no Wi-Fi.",
         "Parar transmissão encerra a captura, os canais ao vivo e a publicação. Não suspenda o computador nem feche a tampa durante o culto."
       ]
@@ -66,7 +66,7 @@
       "steps": [
         "Ao terminar, clique em Parar transmissão e depois feche o aplicativo. Parar interrompe a tradução e retira a publicação do Ponte; o menu pode levar até 1 minuto para atualizar.",
         "Se o computador desligar ou perder a conexão sem avisar, a publicação expira em até 2 minutos após a última confirmação.",
-        "No próximo culto, abra Ponte-Traducao.exe na mesma pasta extraída e repita a conexão e o teste. A chave Gemini e a ligação do Ponte ficam apenas na memória e precisam ser coladas novamente ao reabrir."
+        "No próximo culto, abra o aplicativo no mesmo perfil do Windows e inicie a tradução."
       ]
     }
   ],
@@ -85,15 +85,15 @@
     },
     {
       "problem": "Aparece erro de chave, conexão ou limite do Gemini",
-      "solution": "Confira se o computador tem internet e se a chave foi colada no campo correto, sem espaços extras. Peça ao responsável para verificar a validade da chave e o limite de uso da conta. Depois tente Iniciar tradução novamente."
+      "solution": "Verifique a internet e peça ao administrador para conferir a configuração e a cota do Gemini na API."
     },
     {
       "problem": "O botão Iniciar tradução e publicar está apagado",
-      "solution": "Preencha as duas chaves, escolha o microfone e abra pelo menos um canal. Use Iniciar tradução e publicar; a publicação acontece automaticamente quando um canal fica pronto."
+      "solution": "Conecte este computador ao Ponte, escolha o microfone e abra um canal."
     },
     {
       "problem": "O menu não aparece no celular",
-      "solution": "Confira a confirmação Publicada no Ponte no computador e aguarde até 1 minuto. Abra o Ponte novamente. A conta precisa estar aprovada; se a ligação foi cancelada, peça ao administrador uma nova e publique outra vez."
+      "solution": "Confira a confirmação Publicada no Ponte e aguarde até um minuto. Se o computador foi revogado, pare a transmissão e escolha Sign in."
     },
     {
       "problem": "O menu aparece, mas o celular não conecta",

@@ -25,7 +25,7 @@ class PontePublisher {
     if (action === "publish") body = { audienceUrl: this.currentUrl(body.audienceUrl) };
     const response = await this.request(`${this.configuration.apiUrl}/live-translation/${action}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.configuration.token}` },
-      body: JSON.stringify({ sessionId: this.sessionId, ...body }), signal: AbortSignal.timeout(8000), redirect: 'error'
+      body: JSON.stringify({ sessionId: this.sessionId, ...body }), signal: AbortSignal.timeout(action === 'session-token' ? 12000 : 8000), redirect: 'error'
     });
     if (!response.ok) throw Object.assign(new Error(response.status === 401 ? 'Ligação revogada. Gere outra na administração do Ponte.' : `Não foi possível atualizar a publicação no Ponte (${response.status}).`), { status: response.status });
     return response.json();

@@ -51,7 +51,7 @@ app.whenReady().then(async () => {
         bridges.push(this);
       }
       start(key, id) {
-        assert.equal(key, "synthetic-smoke-key");
+        assert.equal(typeof key, "function");
         this.id = id;
         this.starts++;
         this.live = true;
@@ -65,6 +65,7 @@ app.whenReady().then(async () => {
       }
     }
     server = require("./server.cjs").createTranslationServer({
+      device: { configuration: { apiUrl: "http://127.0.0.1:" + api.address().port + "/api/v1", token: "a".repeat(64) } },
       port: 0,
       host: "127.0.0.1",
       Bridge,
@@ -139,12 +140,8 @@ app.whenReady().then(async () => {
       host,
       "document.querySelectorAll('.channel-panel').length===3 && !document.getElementById('start').disabled",
     );
-    assert.deepEqual(
-      await run(
-        host,
-        "[...document.querySelectorAll('input,select')].slice(0,3).map(el=>el.id)",
-      ),
-      ["key", "ponte-config", "microphone"],
+    assert.ok(
+      await run(host, "document.getElementById('sign-in-screen').hidden && !document.querySelector('main').inert"),
     );
     assert.equal(
       await run(
@@ -159,14 +156,6 @@ app.whenReady().then(async () => {
         "!!document.getElementById('audience-address') || !!document.getElementById('publish') || !!document.getElementById('connect-ponte')",
       ),
       false,
-    );
-    await run(
-      host,
-      "document.getElementById('key').value='synthetic-smoke-key';document.getElementById('start').click()",
-    );
-    await until(
-      host,
-      "document.getElementById('status').textContent.includes('administrador')",
     );
     assert.equal(bridges[0].starts, 0);
     await until(
@@ -254,18 +243,10 @@ app.whenReady().then(async () => {
       path.join(output, "listener-waiting.png"),
       (await listener.webContents.capturePage()).toPNG(),
     );
-    const configuration = JSON.stringify({
-      apiUrl: "http://127.0.0.1:" + api.address().port + "/api/v1",
-      token: "a".repeat(64),
-      appOrigin: origin,
-    });
-    await run(
-      host,
-      `document.getElementById('ponte-config').value=${JSON.stringify(configuration)};document.getElementById('start').click()`,
-    );
+    await run(host, "document.getElementById('start').click()");
     await until(
       host,
-      "document.getElementById('start').textContent==='Tentar publicar'",
+      "!document.getElementById('retry-publication').hidden",
     );
     assert.equal(bridges[0].starts, 1);
     await run(host, "stream.getAudioTracks()[0].stop(); stream.getAudioTracks()[0].dispatchEvent(new Event('ended'))");
@@ -274,10 +255,10 @@ app.whenReady().then(async () => {
     await until(host, "document.getElementById('microphone-notice').hidden && stream.active");
     assert.equal(bridges[0].starts, 1);
     failPublication = false;
-    await run(host, "document.getElementById('start').click()");
+    await run(host, "document.getElementById('retry-publication').click()");
     await until(
       host,
-      "document.getElementById('start').textContent==='Tradução publicada'",
+      "document.getElementById('publication-status').textContent.startsWith('Publicada no Ponte')",
     );
     assert.equal(bridges[0].starts, 1);
     assert.equal(
@@ -421,10 +402,10 @@ app.whenReady().then(async () => {
       "!document.querySelector('[aria-label=\"Reconectar canal Inglês\"]')",
     );
     assert.ok(bridges.filter((b) => b.live).every((b) => b.inputs > 0));
-    await run(host, "document.getElementById('stop').click()");
+    await run(host, "document.getElementById('start').click()");
     await until(
       host,
-      "document.getElementById('stop').disabled && !document.getElementById('start').disabled",
+      "document.getElementById('start').textContent==='Iniciar tradução e publicar' && !document.getElementById('start').disabled",
     );
     assert.ok(bridges.every((b) => !b.live));
     await until(

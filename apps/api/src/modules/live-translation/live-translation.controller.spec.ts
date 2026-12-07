@@ -55,6 +55,11 @@ describe('Translation administration', () => {
       await request(app.getHttpServer())
         .post('/live-translation/credential')
         .expect(401);
+      for (const action of ['oauth/consent', 'oauth/revoke']) {
+        await request(app.getHttpServer())
+          .post('/live-translation/' + action)
+          .expect(401);
+      }
     } finally {
       await app.close();
     }

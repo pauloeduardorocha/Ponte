@@ -1,10 +1,23 @@
 const WebSocket = require('ws');
 class TranslationBridge {
   constructor(emit, Socket = WebSocket) { this.emit = emit; this.Socket = Socket; }
-  stop() { clearTimeout(this.timer); clearInterval(this.heartbeat); const old = this.socket; this.socket = null; if (old) old.terminate(); }
-  start(key, targetLanguageCode = 'en') {
+  generation = 0;
+  stop() { ++this.generation; clearTimeout(this.timer); clearInterval(this.heartbeat); const old = this.socket; this.socket = null; if (old) old.terminate(); }
+  start(source, targetLanguageCode = 'en') {
     this.stop();
-    const current = new this.Socket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent', { headers: { 'x-goog-api-key': key }, maxPayload: 8 * 1024 * 1024 });
+    const generation = this.generation;
+    if (typeof source !== 'function') { this.connect(source, targetLanguageCode); return; }
+    void Promise.resolve().then(source).then(token => {
+      if (generation === this.generation) this.connect(token, targetLanguageCode);
+    }).catch(error => {
+      if (generation === this.generation) this.emit({
+        error: error.status === 401 ? 'Computador revogado. Pare a transmissão e autorize novamente.' : 'Falha ao obter autorização do Gemini.',
+        reason: 'session-token', code: error.status, retryable: !error.status || error.status === 429 || error.status >= 500
+      });
+    });
+  }
+  connect(key, targetLanguageCode) {
+    const current = new this.Socket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained', { headers: { Authorization: 'Token ' + key }, maxPayload: 8 * 1024 * 1024 });
     this.socket = current;
     const fail = (error, reason, retryable, code) => { if (this.socket === current) { this.stop(); this.emit({ error, reason, retryable, code }); } };
     this.timer = setTimeout(() => fail('Tempo esgotado ao conectar ao Gemini.', 'setup-timeout', true), 20000);

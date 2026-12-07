@@ -8,6 +8,12 @@ O aplicativo Windows captura o microfone, conecta-se ao Gemini e serve a audiên
 
 O apresentador usa a missão **Conhecer a Cristo e fazê-lo conhecido**. A tela do ouvinte mantém somente a logo e o nome da igreja, as bandeiras e a transcrição. O aviso de espera aparece quando não há transmissão ativa.
 
+## Configurar a chave Gemini
+
+Configure `TRANSLATION_GEMINI_API_KEY` como variável sensível na Vercel. Aplique as migrations antes do deploy da API. O Windows 0.9.0 usa o navegador padrão para autorizar o computador em `https://www.igrejaponte.com/translation-app`. Um ADMIN ou SUPER_ADMIN aprova a tradução. O código expira em dois minutos e a API exige o verificador PKCE S256 e o mesmo endereço de retorno em 127.0.0.1. A troca é de uso único. O desktop guarda a credencial do dispositivo com a proteção do perfil do Windows e remove a cópia local da chave Gemini de versões anteriores.
+
+Cada canal e cada reconexão pedem um token Gemini Live de uso único, limitado ao modelo de tradução. O token tem um minuto para abrir a sessão e até 30 minutos de validade. Áudio e transcrições continuam fora da API do Ponte. **Revogar computador** retira a publicação e impede a emissão de novos tokens. Sessões Gemini já autorizadas podem continuar até expirar. Para instalações que já receberam a chave permanente, faça a rotação no Google e atualize a variável na Vercel.
+
 ## Canais de tradução
 
 O computador abre com um canal em inglês. O apresentador pode abrir até três canais simultâneos, cada um para um idioma suportado diferente, e fechá-los a qualquer momento. É preciso ter pelo menos um canal aberto para iniciar a captura. A entrada tem detecção automática de idioma. Cada canal tem sua própria sessão Gemini, transcrição e transmissão MP3, compartilhadas pelos ouvintes desse canal; a captura do microfone é única. O consumo da API depende dos canais ativos, sem criar uma tradução por ouvinte.
@@ -42,9 +48,9 @@ A fonte versionada do desktop já incorpora os ajustes descritos acima.
 
 ## Tela do apresentador
 
-A configuração segue a ordem: chave Gemini, ligação gerada pelo administrador e microfone. Abaixo há exatamente três colunas de canais. Painéis sem canal ficam em cinza e permitem escolher o idioma e abrir um canal. Cada painel ativo contém seu texto e controles para monitorar áudio neste computador, limpar texto, reconectar ou fechar o canal. A monitoração é independente da seleção dos ouvintes.
+A configuração segue a ordem: autorização inicial do computador e seleção do microfone. Abaixo há exatamente três colunas de canais. Painéis sem canal ficam em cinza e permitem escolher o idioma e abrir um canal. Cada painel ativo contém seu texto e controles para monitorar áudio neste computador, limpar texto, reconectar ou fechar o canal. A monitoração é independente da seleção dos ouvintes.
 
-**Iniciar tradução e publicar** valida a ligação, inicia a captura e publica assim que houver um canal ao vivo. As duas chaves, uma rede privada alcançável e pelo menos um canal são necessários. **Parar transmissão** encerra captura e publicação; em falha de publicação, **Tentar publicar** usa o mesmo botão e não reinicia a tradução. Comandos de configuração e publicação continuam restritos ao apresentador autenticado.
+**Iniciar tradução e publicar** valida a ligação, inicia a captura e publica assim que houver um canal ao vivo. A ligação, uma rede privada alcançável e pelo menos um canal são necessários. Durante a tradução, o mesmo botão passa a mostrar **Parar transmissão** e encerra a captura e a publicação. Em caso de falha na publicação, **Tentar publicar** aparece ao lado da mensagem e repete apenas a publicação. Comandos de configuração e publicação continuam restritos ao apresentador autenticado.
 
 O aplicativo escolhe automaticamente o endereço IPv4 privado da rede, considerando a rota do sistema e priorizando interfaces físicas sobre adaptadores virtuais/VPN. O endereço não é um campo de configuração. Link de acesso direto e QR code apontam para a mesma URL pública de audiência na rede local, sem chave Gemini, credencial de administrador ou segredo do apresentador. O QR é gerado no próprio servidor, sem serviço externo, e não usa localhost ou um IP público. Computador e ouvintes precisam estar numa rede que permita comunicação entre si.
 
@@ -66,8 +72,8 @@ Visitantes sem conta também podem acompanhar a tradução. O login consulta `GE
 
 1. Um usuário ADMIN ou SUPER_ADMIN abre **Comunicação → Aplicativo de tradução** (`/translation-app`).
 2. Baixa o pacote Windows, extrai a pasta inteira e executa `Instalar.cmd`. Depois abre o atalho **Ponte - Tradução**. Não precisa instalar Node.js nem ter privilégios de administrador.
-3. Gera uma ligação e copia para o aplicativo local. Essa credencial é exibida uma vez na PWA e fica somente na memória no aplicativo; a API guarda apenas SHA-256. Gerar outra revoga a anterior e retira qualquer publicação ativa.
-4. No aplicativo, informa a chave Gemini e a ligação do administrador, escolhe o microfone e os canais e clica em **Iniciar tradução e publicar**. O endereço da rede é escolhido automaticamente.
+3. No Windows, clica em **Sign in** no centro da tela e confirma a autorização no navegador. Se fechar a aba antes de confirmar, clique em **Sign in** para abrir uma nova tentativa imediatamente. Após a confirmação, o aplicativo libera os controles da transmissão. Nos próximos cultos, o aplicativo abre diretamente nos controles se o computador já estiver autorizado.
+4. No aplicativo, escolhe o microfone e inicia a tradução nos controles do canto superior direito. **Atualizar microfones** fica abaixo do seletor. O estado da transmissão e os avisos de publicação ficam junto aos canais. O endereço da rede é escolhido automaticamente.
 5. O menu **Tradução ao vivo** aparece para contas aprovadas na PWA em até 1 minuto. A página `/live-translation` oferece **Abrir tradução ao vivo**, que navega para o leitor no computador da igreja; o usuário precisa estar no mesmo Wi-Fi.
 6. **Parar transmissão**, fechar o último canal, perder todos os canais por falha ou fechar o aplicativo retira a publicação. Uma falha abrupta expira em até 120 segundos após a última confirmação. Clientes em primeiro plano consultam a disponibilidade a cada 60 segundos; a interface também respeita a expiração localmente.
 
@@ -81,7 +87,7 @@ Ao iniciar, o aplicativo consulta as releases públicas do GitHub de pauloeduard
 
 Se houver novidade, **Baixar atualização** abre o ZIP daquela release no navegador padrão; **Agora não** mantém o uso normal. A consulta não bloqueia o carregamento. Falha de rede no startup fica silenciosa e **Ajuda → Verificar atualizações** permite tentar novamente e ver o resultado. Só são abertos links HTTPS de download da release esperada no repositório oficial. O aplicativo avisa sobre atualizações; não baixa nem executa código automaticamente.
 
-Extraia o ZIP e execute **Instalar.cmd**. O instalador usa sempre **%LOCALAPPDATA%\Ponte-Traducao**, substitui o runtime completo e reutiliza os atalhos **Ponte - Tradução** na Área de Trabalho e no menu Iniciar. Exige fechar o aplicativo antes, sem encerrar uma tradução à força. Prepara os arquivos numa pasta temporária e só depois troca a instalação, restaurando a anterior se a troca falhar. Dados do usuário fora da pasta do runtime são preservados; chaves e ligação continuam apenas na memória e precisam ser informadas ao abrir. Impede downgrade e substituição de uma pasta não reconhecida como Ponte.
+Extraia o ZIP e execute **Instalar.cmd**. O instalador usa sempre **%LOCALAPPDATA%\Ponte-Traducao**, substitui o runtime completo e reutiliza os atalhos **Ponte - Tradução** na Área de Trabalho e no menu Iniciar. Exige fechar o aplicativo antes, sem encerrar uma tradução à força. Prepara os arquivos numa pasta temporária e só depois troca a instalação, restaurando a anterior se a troca falhar. Dados do usuário fora da pasta do runtime são preservados; a autorização protegida do computador é preservada. Impede downgrade e substituição de uma pasta não reconhecida como Ponte.
 
 Na migração de um ZIP portátil anterior, instale uma vez e passe a abrir pelo atalho. A pasta portátil antiga não é apagada. Versões anteriores a 0.3.2 ainda não verificam atualizações: esta primeira instalação precisa ser feita manualmente. O novo pacote e sua release precisam ser publicados para a igreja recebê-los.
 
@@ -134,6 +140,10 @@ Todos os caminhos usam `/api/v1/live-translation`:
 | GET `/status`           | Conta aprovada autenticada | `{ active, audienceUrl, expiresAt }`; sem credenciais ou conteúdo                                                |
 | GET `/public-status`    | Público, sem login         | Os mesmos metadados de disponibilidade para o botão do login e a página pública; sem credenciais, áudio ou texto |
 | POST `/credential`      | ADMIN / SUPER_ADMIN        | Gera `{ token }` uma vez, revoga a anterior e limpa a publicação                                                 |
+| POST `/oauth/consent` | ADMIN / SUPER_ADMIN | Aprova o pedido PKCE do desktop. |
+| POST `/oauth/token` | Código e verificador | Troca o código pela credencial de tradução. |
+| POST `/oauth/revoke` | ADMIN / SUPER_ADMIN | Revoga a credencial, o pedido pendente e a publicação. |
+| POST `/session-token` | Credencial OAuth do PC | Emite um token Gemini Live por conexão. |
 | POST `/publish`         | Bearer da credencial do PC | `{ sessionId: UUIDv4, audienceUrl }`; publica/renova lease de 120s                                               |
 | POST `/unpublish`       | Bearer da credencial do PC | `{ sessionId }`; retira somente essa sessão                                                                      |
 | GET `/download`         | ADMIN / SUPER_ADMIN        | `{ url, localAvailable }`                                                                                        |

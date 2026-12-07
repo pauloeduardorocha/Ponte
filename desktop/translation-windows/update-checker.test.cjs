@@ -77,6 +77,8 @@ test('desktop startup triggers a non-blocking check and exposes a manual menu ac
   };
   vm.runInNewContext(fs.readFileSync(__dirname + '/main.cjs', 'utf8'), {
     __dirname, require: name => {
+      if (name === './desktop-oauth.cjs') return { createDevice: () => ({ load: async () => {} }) };
+      if (name === 'node:fs/promises') return { rm: async () => {} };
       if (name === 'electron') return electron;
       if (name === './diagnostics.cjs') return { createDiagnostics: () => () => {} };
       if (name === './server.cjs') return { createTranslationServer: () => ({ listen: async () => ({ presenterUrl: 'http://localhost:3210/presenter#test' }) }) };

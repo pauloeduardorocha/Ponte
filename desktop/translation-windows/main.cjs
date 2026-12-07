@@ -11,8 +11,11 @@ app.whenReady().then(async () => {
   const directory = path.join(app.getPath('userData'), 'logs');
   const log = require('./diagnostics.cjs').createDiagnostics(directory);
   log('desktop.start', { version });
-  instance = createTranslationServer({ log });
+  const device = require('./desktop-oauth.cjs').createDevice(path.join(app.getPath('userData'), 'translation-device.bin'), require('electron').safeStorage, url => shell.openExternal(url));
+  instance = createTranslationServer({ log, device });
   try {
+    await device.load();
+    await require('node:fs/promises').rm(path.join(app.getPath('userData'), 'gemini-key.bin'), { force: true });
     const info = await instance.listen();
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(contents === win?.webContents && permission === 'media'));
     win = new BrowserWindow({ title: 'Ponte · Tradução ao vivo — ' + version, icon: path.join(__dirname, platform === 'win32' ? 'app-icon.ico' : 'app-icon.png'), width: 1280, height: 960, minWidth: 1040, minHeight: 700, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });

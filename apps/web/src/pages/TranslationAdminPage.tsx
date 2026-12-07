@@ -1,4 +1,5 @@
 import { t as translate, useLocale } from '../i18n';
+import { DesktopConsentPage } from './DesktopConsentPage';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,6 +24,11 @@ import { translationApiUrl, useLiveTranslation } from '../lib/live-translation';
 import { errorMessage } from '../lib/errors';
 
 export function TranslationAdminPage() {
+  if (new URLSearchParams(window.location.search).has('client_id'))
+    return <DesktopConsentPage />;
+  return <TranslationSettings />;
+}
+function TranslationSettings() {
   useLocale();
   const [configuration, setConfiguration] = useState(''),
     [notice, setNotice] = useState('');
@@ -35,6 +41,17 @@ export function TranslationAdminPage() {
         '/live-translation/download',
       ),
     staleTime: 0,
+  });
+  const revoke = useMutation({
+    mutationFn: () =>
+      apiRequest('/live-translation/oauth/revoke', { method: 'POST' }),
+    onSuccess: () => {
+      setNotice('Autorização revogada.');
+      setConfiguration('');
+      void client.invalidateQueries({
+        queryKey: ['live-translation', 'status'],
+      });
+    },
   });
   const credential = useMutation({
     mutationFn: () =>
@@ -208,58 +225,81 @@ export function TranslationAdminPage() {
             </Typography>
             <Alert severity="warning">
               {translate(
-                'Gerar uma nova ligação revoga a anterior e retira a transmissão atual do menu. Guarde a ligação com segurança; ela autoriza publicar no Ponte.',
+                'No Windows, abra o aplicativo e escolha Sign in. Autorize este computador uma vez no navegador.',
               )}
             </Alert>
             <Button
-              variant="outlined"
-              onClick={() => credential.mutate()}
-              disabled={credential.isPending}
-              sx={{ alignSelf: 'flex-start' }}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    translate(
+                      'Revogar o computador e retirar a transmissão atual?',
+                    ),
+                  )
+                )
+                  revoke.mutate();
+              }}
+              disabled={revoke.isPending}
             >
-              {translate('Gerar ligação para o computador')}
+              {translate('Revogar computador')}
             </Button>
-            {credential.error && (
-              <Alert severity="error">{errorMessage(credential.error)}</Alert>
+            {revoke.error && (
+              <Alert severity="error">{errorMessage(revoke.error)}</Alert>
             )}
-            {configuration && (
-              <>
-                <TextField
-                  label={translate('Ligação do aplicativo')}
-                  value={configuration}
-                  type="password"
-                  InputProps={{ readOnly: true }}
-                  fullWidth
-                />
-                <Button
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(configuration)
-                      .then(() =>
-                        setNotice(
-                          translate(
-                            'Ligação copiada. Cole no aplicativo do computador.',
+            <details>
+              <summary>
+                {translate('Ligação manual para versões antigas')}
+              </summary>
+              <Button
+                variant="outlined"
+                onClick={() => credential.mutate()}
+                disabled={credential.isPending}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                {translate('Gerar ligação para o computador')}
+              </Button>
+              {credential.error && (
+                <Alert severity="error">{errorMessage(credential.error)}</Alert>
+              )}
+              {configuration && (
+                <>
+                  <TextField
+                    label={translate('Ligação do aplicativo')}
+                    value={configuration}
+                    type="password"
+                    InputProps={{ readOnly: true }}
+                    fullWidth
+                  />
+                  <Button
+                    onClick={() =>
+                      void navigator.clipboard
+                        .writeText(configuration)
+                        .then(() =>
+                          setNotice(
+                            translate(
+                              'Ligação copiada. Cole no aplicativo do computador.',
+                            ),
                           ),
-                        ),
-                      )
-                      .catch(() =>
-                        setNotice(
-                          translate(
-                            'Não foi possível copiar. Selecione o campo da ligação e copie manualmente.',
+                        )
+                        .catch(() =>
+                          setNotice(
+                            translate(
+                              'Não foi possível copiar. Selecione o campo da ligação e copie manualmente.',
+                            ),
                           ),
-                        ),
-                      )
-                  }
-                >
-                  {translate('Copiar ligação')}
-                </Button>
-                <Typography variant="body2" color="text.secondary">
-                  {translate(
-                    'Exibida somente nesta sessão. Cole em “Ligação gerada pelo administrador” no aplicativo.',
-                  )}
-                </Typography>
-              </>
-            )}
+                        )
+                    }
+                  >
+                    {translate('Copiar ligação')}
+                  </Button>
+                  <Typography variant="body2" color="text.secondary">
+                    {translate(
+                      'Exibida somente nesta sessão. Cole em “Ligação gerada pelo administrador” no aplicativo.',
+                    )}
+                  </Typography>
+                </>
+              )}
+            </details>
           </Stack>
         </CardContent>
       </Card>
@@ -271,7 +311,7 @@ export function TranslationAdminPage() {
             </Typography>
             <Typography>
               {translate(
-                'No aplicativo: informe a chave Gemini, selecione o microfone e inicie a tradução. Escolha o endereço da rede Wi-Fi da igreja e clique em Publicar tradução. O menu aparece em até 1 minuto. Ao parar, ele é retirado; se o computador desconectar, a publicação expira em até 2 minutos.',
+                'Abra o aplicativo, escolha o microfone e clique em Iniciar tradução e publicar.',
               )}
             </Typography>
             <Alert severity={live.active ? 'success' : 'info'}>

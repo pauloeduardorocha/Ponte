@@ -153,6 +153,44 @@ describe('Live translation in the Ponte PWA', () => {
       requests.some((request) => /transferência|credential/.test(request.path)),
     ).toBe(false);
   });
+  it('requires an explicit approval and refuses external callback addresses', async () => {
+    const params = new URLSearchParams({
+      client_id: 'ponte-windows',
+      response_type: 'code',
+      code_challenge_method: 'S256',
+      code_challenge: 'A'.repeat(43),
+      state: 'B'.repeat(43),
+      redirect_uri: 'https://example.test/oauth/callback',
+    });
+    const requests = mockApi({
+      'POST /live-translation/oauth/consent': {
+        status: 403,
+        body: { message: 'Acesso negado' },
+      },
+    });
+    try {
+      history.replaceState(null, '', '/translation-app?' + params);
+      const view = render(<TranslationAdminPage />);
+      expect(
+        screen.queryByRole('button', { name: 'Autorizar computador' }),
+      ).toBeNull();
+      params.set('redirect_uri', 'http://127.0.0.1:49152/oauth/callback');
+      history.replaceState(null, '', '/translation-app?' + params);
+      view.rerender(<TranslationAdminPage />);
+      expect(requests).toHaveLength(0);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Autorizar computador' }),
+      );
+      await waitFor(() => expect(requests).toHaveLength(1));
+      expect(requests[0]?.body).toMatchObject({
+        redirect_uri: params.get('redirect_uri'),
+        code_challenge: params.get('code_challenge'),
+      });
+      await screen.findByRole('alert');
+    } finally {
+      history.replaceState(null, '', '/');
+    }
+  });
   it('lets an administrator download the release and generate a one-time pairing configuration', async () => {
     const user = { ...makeUser(), roles: ['ADMIN'] };
     const requests = mockApi({
@@ -188,6 +226,7 @@ describe('Live translation in the Ponte PWA', () => {
         { timeout: 15000 },
       ),
     ).toHaveAttribute('href', 'https://downloads.example/ponte.zip');
+    fireEvent.click(screen.getByText('Ligação manual para versões antigas'));
     fireEvent.click(
       screen.getByRole('button', { name: 'Gerar ligação para o computador' }),
     );

@@ -81,7 +81,9 @@ test(
       stop() {}
       audio() {}
     }
+    const device = { configuration: null };
     const server = createTranslationServer({
+      device,
       port: 0,
       host: "127.0.0.1",
       Bridge,
@@ -121,21 +123,20 @@ test(
     host.send(
       JSON.stringify({
         action: "start-service",
-        key: "synthetic-key",
         configuration: "bad JSON",
       }),
     );
-    assert.match((await next((m) => m.serviceError)).serviceError, /ligação/);
+    assert.match((await next((m) => m.serviceError)).serviceError, /Conecte/);
     assert.equal(bridges[0].starts, undefined);
     const configuration = JSON.stringify({
       apiUrl: "http://127.0.0.1:" + api.address().port + "/api/v1",
       appOrigin: origin,
       token: "a".repeat(64),
     });
+    device.configuration = JSON.parse(configuration);
     host.send(
       JSON.stringify({
         action: "start-service",
-        key: "synthetic-key",
         configuration,
       }),
     );
@@ -182,6 +183,7 @@ test(
       audio() {}
     }
     const server = createTranslationServer({
+      device: { configuration: { apiUrl: "https://ponte.test", token: "a".repeat(64) } },
       port: 0,
       host: "127.0.0.1",
       Bridge,
@@ -214,7 +216,6 @@ test(
     host.send(
       JSON.stringify({
         action: "start-service",
-        key: "synthetic-key",
         configuration,
       }),
     );
@@ -249,6 +250,7 @@ test(
       audio() {}
     }
     const server = createTranslationServer({
+      device: { configuration: { apiUrl: "https://ponte.test", token: "a".repeat(64) } },
       port: 0,
       host: "127.0.0.1",
       Bridge,
@@ -276,7 +278,6 @@ test(
     host.send(
       JSON.stringify({
         action: "start-service",
-        key: "synthetic-key",
         configuration,
       }),
     );

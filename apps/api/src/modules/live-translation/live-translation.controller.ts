@@ -5,7 +5,9 @@ import {
   ExecutionContext,
   ForbiddenException,
   Get,
+  Header,
   Headers,
+  HttpCode,
   Injectable,
   Module,
   Post,
@@ -22,6 +24,8 @@ import { Public } from '../auth/permission.decorator';
 import { DatabaseModule } from '../../database/database.module';
 import { LiveTranslationService } from './live-translation.service';
 import {
+  DesktopConsentDto,
+  DesktopExchangeDto,
   PublishTranslationDto,
   TranslationSessionDto,
 } from './live-translation.dto';
@@ -53,9 +57,42 @@ export class LiveTranslationController {
     return this.service.status();
   }
   @Post('credential')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(TranslationAdminGuard)
   credential() {
     return this.service.rotateCredential();
+  }
+  @Post('oauth/consent')
+  @UseGuards(TranslationAdminGuard)
+  @Header('Cache-Control', 'no-store')
+  consent(@Body() dto: DesktopConsentDto) {
+    return this.service.consent(dto);
+  }
+
+  @Public()
+  @Post('oauth/token')
+  @HttpCode(200)
+  @Header('Pragma', 'no-cache')
+  @Header('Cache-Control', 'no-store')
+  exchange(@Body() dto: DesktopExchangeDto) {
+    return this.service.exchange(dto);
+  }
+
+  @Post('oauth/revoke')
+  @UseGuards(TranslationAdminGuard)
+  revoke() {
+    return this.service.revoke();
+  }
+
+  @Public()
+  @Post('session-token')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @Header('Cache-Control', 'private, no-store')
+  sessionToken(@Headers('authorization') auth?: string) {
+    return this.service.sessionToken(
+      auth,
+      this.config.get<string>('TRANSLATION_GEMINI_API_KEY'),
+    );
   }
   @Public()
   @Post('publish')
