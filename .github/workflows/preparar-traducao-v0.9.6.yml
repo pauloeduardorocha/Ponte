@@ -1,33 +1,32 @@
-name: Preparar instalador Windows
+name: Publicar instalador Ponte 0.9.6
 on:
   push:
     branches: [release/ponte-traducao-0.9.6]
 permissions:
   contents: write
 jobs:
-  package:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: desktop/translation-windows
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .node-version
-      - run: npm ci
-      - run: node node_modules/electron/install.js
-      - run: npm run check
-      - run: npm test
-      - run: npm run package:windows
-      - name: Preparar release e enviar ZIP
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Validar API de produção
         run: |
-          $zip = 'dist/Ponte-Traducao-Windows.zip'
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne ((Get-Content "$zip.sha256") -split '\s+')[0]) { throw 'Checksum incorreto' }
-          gh release create ponte-traducao-v0.9.6 $zip "$zip.sha256" --draft --target db290eabe17bbf8a73e1ce61d2cb39a1859daf09 --title "Ponte - Tradução ao vivo para Windows 0.9.6" --notes "Extraia o ZIP e execute Instalar.cmd. No aplicativo, clique em Sign in e autorize este computador."
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          site=https://www.igrejaponte.com
+          curl --fail --silent --show-error --max-time 25 "$site/api/v1/health" >/dev/null
+          status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' -H 'Content-Type: application/x-www-form-urlencoded' --data '' "$site/api/v1/live-translation/oauth/token")
+          echo "Resposta do endpoint OAuth a um formulário vazio: $status"
+          test "$status" = 400
+      - name: Publicar ZIP e checksum verificados
+        run: |
+          tag=ponte-traducao-v0.9.6
+          gh release view "$tag" --json isDraft,targetCommitish,assets | jq -e --arg sha db290eabe17bbf8a73e1ce61d2cb39a1859daf09 '
+            .isDraft and
+            .targetCommitish == $sha and
+            any(.assets[]; .name == "Ponte-Traducao-Windows.zip" and .size > 100000000) and
+            any(.assets[]; .name == "Ponte-Traducao-Windows.zip.sha256" and .size > 64)
+          '
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json url,isDraft --jq 'select(.isDraft == false) | .url'
