@@ -1,11 +1,30 @@
-name: Preparar instalador Ponte 0.9.6
+name: Preparar instalador e validar API
 on:
   push:
     branches: [release/ponte-traducao-0.9.6]
 permissions:
-  contents: write
+  contents: read
 jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://unused:unused@127.0.0.1:5432/unused
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @church/shared
+      - run: npm run db:generate
+      - run: npm run build --workspace @church/api
   package:
+    permissions:
+      contents: write
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
@@ -28,5 +47,5 @@ jobs:
         run: |
           $zip = 'dist/Ponte-Traducao-Windows.zip'
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne ((Get-Content "$zip.sha256") -split '\s+')[0]) { throw 'Checksum incorreto' }
-          gh release create ponte-traducao-v0.9.6 $zip "$zip.sha256" --draft --target 30799e63cd9c4498368af223f7e3fbfbb2e17ff9 --title "Ponte - Tradução ao vivo para Windows 0.9.6" --notes "Entre com Sign in e autorize este computador. Extraia o ZIP e execute Instalar.cmd."
+          gh release create ponte-traducao-v0.9.6 $zip "$zip.sha256" --draft --target db290eabe17bbf8a73e1ce61d2cb39a1859daf09 --title "Ponte - Tradução ao vivo para Windows 0.9.6" --notes "Extraia o ZIP e execute Instalar.cmd. No aplicativo, clique em Sign in e autorize este computador."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
