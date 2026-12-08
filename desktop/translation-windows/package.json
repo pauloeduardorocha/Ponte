@@ -1,6 +1,6 @@
 {
   "name": "live-translation-local",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "private": true,
   "description": "Tradução ao vivo em canais para o computador da igreja",
   "main": "main.cjs",

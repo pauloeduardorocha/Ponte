@@ -34,7 +34,8 @@ app.whenReady().then(async () => {
     win.webContents.setWindowOpenHandler(({ url }) => {
       try {
         const link = new URL(url);
-        if (link.protocol === 'http:' && isPrivateIPv4(link.hostname) && link.port === String(instance.server.address().port) && link.pathname === '/listen/' + instance.room && !link.username && !link.password && !link.search && !link.hash) void shell.openExternal(link.href).catch(() => dialog.showErrorBox('Não foi possível abrir', 'Copie o link de acesso direto ou use o QR code.'));
+        const publicPage = link.pathname === '/share' || link.pathname === '/listen/' + instance.room;
+        if (link.protocol === 'http:' && isPrivateIPv4(link.hostname) && link.port === String(instance.server.address().port) && publicPage && !link.username && !link.password && !link.search && !link.hash) void shell.openExternal(link.href).catch(() => dialog.showErrorBox('Não foi possível abrir', 'Copie o link de acesso direto ou use o QR code.'));
       } catch { /* untrusted navigation stays blocked */ }
       return { action: 'deny' };
     });

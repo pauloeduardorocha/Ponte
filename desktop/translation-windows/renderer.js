@@ -209,11 +209,13 @@ function showAudienceUrl(value) {
     $("link-status").textContent =
       "Conecte o computador à rede da igreja para disponibilizar o acesso direto.";
     $("audience-qr").removeAttribute("src");
+    $("share-link").removeAttribute("href");
     return;
   }
   const url = new URL(value);
   $("audience-link").href = value;
   $("audience-link").textContent = value;
+  $("share-link").href = new URL("/share", url).href;
   $("audience-qr").src =
     url.pathname.replace("/listen/", "/qr/") +
     ".svg?v=" +

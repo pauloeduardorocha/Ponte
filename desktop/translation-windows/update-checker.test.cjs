@@ -61,12 +61,12 @@ test('pagination finds releases beyond the first page', async () => {
 });
 const vm = require('node:vm'), fs = require('node:fs');
 test('desktop startup triggers a non-blocking check and exposes a manual menu action', async () => {
-  let ready, menu, options, loaded, credentialHandler;
-  const checks = [], windows = [], pending = new Promise(() => {});
+  let ready, menu, options, loaded, credentialHandler, openWindow;
+  const checks = [], windows = [], opened = [], pending = new Promise(() => {});
   let suspended = false, signIns = 0, signOuts = 0;
   const powerMonitor = new (require("node:events").EventEmitter)();
   class Window {
-    constructor(settings) { options = settings; windows.push(this); this.webContents = { setWindowOpenHandler() {}, on() {} }; }
+    constructor(settings) { options = settings; windows.push(this); this.webContents = { setWindowOpenHandler(handler) { openWindow = handler; }, on() {} }; }
     async loadURL(url) { loaded = url; }
     on() {}
     close() { suspended = true; }
@@ -76,7 +76,7 @@ test('desktop startup triggers a non-blocking check and exposes a manual menu ac
       assert.equal(name, 'presenter:credential');
       credentialHandler = handler;
     } },
-    session: { defaultSession: { setPermissionRequestHandler() {} } }, dialog: {}, shell: {},
+    session: { defaultSession: { setPermissionRequestHandler() {} } }, dialog: {}, shell: { openExternal: async url => { opened.push(url); } },
     Menu: { buildFromTemplate: template => template, setApplicationMenu: value => { menu = value; } },
   };
   vm.runInNewContext(fs.readFileSync(__dirname + '/main.cjs', 'utf8'), {
@@ -85,7 +85,13 @@ test('desktop startup triggers a non-blocking check and exposes a manual menu ac
       if (name === 'node:fs/promises') return { rm: async () => {} };
       if (name === 'electron') return electron;
       if (name === './diagnostics.cjs') return { createDiagnostics: () => () => {} };
-      if (name === './server.cjs') return { createTranslationServer: () => ({ signInDevice: () => { signIns++; }, signOutDevice: async () => { signOuts++; }, listen: async () => ({ presenterUrl: 'http://localhost:3210/presenter#test' }) }) };
+      if (name === './server.cjs') return { createTranslationServer: () => ({
+        room: 'room',
+        server: { address: () => ({ port: 3210 }) },
+        signInDevice: () => { signIns++; },
+        signOutDevice: async () => { signOuts++; },
+        listen: async () => ({ presenterUrl: 'http://localhost:3210/presenter#test' }),
+      }) };
       if (name === './update-checker.cjs') return { createUpdateChecker: config => { assert.equal(config.version, require('./package.json').version); return settings => { checks.push(settings); return pending; }; } };
       return require(name);
     },
@@ -101,6 +107,11 @@ test('desktop startup triggers a non-blocking check and exposes a manual menu ac
   assert.equal(credentialHandler({ sender: {}, senderFrame: frame }), null);
   assert.equal(credentialHandler({ sender, senderFrame: { ...frame, parent: {} } }), null);
   assert.equal(credentialHandler({ sender, senderFrame: { ...frame, url: 'http://127.0.0.1:3210/listen/room' } }), null);
+  const lan = 'http://192.168.1.88:3210';
+  for (const url of [lan + '/share', lan + '/listen/room', lan + '/share/room', lan + '/presenter', 'https://example.com/share']) {
+    assert.equal(openWindow({ url }).action, 'deny');
+  }
+  assert.deepEqual(opened, [lan + '/share', lan + '/listen/room']);
   assert.ok(options.icon.endsWith(process.platform === 'win32' ? 'app-icon.ico' : 'app-icon.png'));
   assert.equal(checks.length, 1, 'startup checks once without waiting for the network');
   menu.find(item => item.label === 'Ajuda').submenu[0].click();

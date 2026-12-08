@@ -103,6 +103,12 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
   for (const flag of new Set(Object.values(languageFlags))) files['/flags/' + flag + '.svg'] = 'flags/' + flag + '.svg';
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost'), pathname = url.pathname;
+    const share = pathname === '/share';
+    if (share && !audienceUrl) {
+      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('Conecte o computador à rede da igreja.');
+      return;
+    }
     if (pathname === `/qr/${room}.svg`) {
       if (!audienceUrl) { res.writeHead(503); res.end('Conecte o computador à rede da igreja.'); return; }
       res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(toSvg(audienceUrl)); return;
@@ -117,11 +123,31 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
     }
     let file = Object.hasOwn(files, pathname) ? files[pathname] : undefined;
     if (pathname === `/listen/${room}`) file = 'audience.html';
-    if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Página não encontrada. Peça o link ao apresentador.'); return; }
-    const type = file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8';
+    if (!file && !share) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Página não encontrada. Peça o link ao apresentador.'); return; }
+    const type = share ? 'text/html; charset=utf-8' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8';
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
       'Permissions-Policy': `microphone=${file === 'index.html' ? '(self)' : '()'}` });
+    if (share) {
+      res.end(`<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tradução ao vivo · Ponte</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="share-page">
+    <h1>Tradução ao vivo</h1>
+    <p>Conecte-se ao Wi-Fi da igreja e escaneie o QR code para escolher um canal.</p>
+    <img src="/qr/${room}.svg" width="360" height="360" alt="QR code para ouvir a tradução ao vivo">
+    <a class="button-link" href="/listen/${room}">Abrir canais de tradução</a>
+  </main>
+</body>
+</html>`);
+      return;
+    }
     fs.createReadStream(path.join(__dirname, file)).pipe(res);
   });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64000 });

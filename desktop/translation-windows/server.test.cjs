@@ -91,6 +91,31 @@ test('presenter authentication, live fan-out, audio, snapshots, clearing and dis
   assert.equal((await first.next(message => message.state === 'idle')).state, 'idle');
 });
 
+test('the share page exposes the current listener QR without a room in its URL', async t => {
+  const address = '192.168.1.88';
+  const instance = createTranslationServer({
+    port: 0, host: '127.0.0.1',
+    networkInterfaces: () => ({ WiFi: [{ family: 'IPv4', address, internal: false }] }),
+    getPreferredAddress: async () => address,
+  });
+  t.after(() => instance.close());
+  const { presenterUrl } = await instance.listen();
+  const { port, hash } = new URL(presenterUrl);
+  const base = `http://127.0.0.1:${port}`;
+  const response = await fetch(base + '/share');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('permissions-policy'), 'microphone=()');
+  const html = await response.text();
+  assert.ok(html.includes(`href="/listen/${instance.room}"`));
+  assert.ok(html.includes(`src="/qr/${instance.room}.svg"`));
+  assert.ok(!html.includes(hash.slice(1)));
+  const qr = await fetch(base + `/qr/${instance.room}.svg`);
+  assert.equal(qr.status, 200);
+  const { toSvg } = require('./qr-code.cjs');
+  assert.equal(await qr.text(), toSvg(`http://${address}:${port}/listen/${instance.room}`));
+});
+
 test('websocket rejects foreign origins', { timeout: 5000 }, async t => {
   const instance = createTranslationServer({ port: 0, host: '127.0.0.1' }); t.after(() => instance.close());
   const info = await instance.listen();
