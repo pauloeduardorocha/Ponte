@@ -1,0 +1,62 @@
+name: Validar e publicar instalador Ponte 0.9.8
+on:
+  push:
+    branches: [release/ponte-traducao-0.9.8]
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop/translation-windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run check
+      - run: npm test
+      - run: npm run package:windows
+      - name: Validar a janela empacotada no Windows
+        run: |
+          $pkg = Get-ChildItem dist -Directory -Filter 'Ponte-Traducao-0.9.8-*' | Select-Object -First 1
+          if (-not $pkg) { throw 'Pacote não encontrado' }
+          $page = Get-Content -LiteralPath (Join-Path $pkg.FullName 'resources/app/index.html') -Raw
+          if ($page -match 'APRESENTADOR · CANAIS DE TRADUÇÃO|Conhecer a Cristo e fazê-lo conhecido' -or $page -notmatch '<h1 id="channels-title">') { throw 'Layout empacotado incorreto' }
+          $exe = Join-Path $pkg.FullName 'Ponte-Traducao.exe'
+          $profile = Join-Path $env:RUNNER_TEMP 'Ponte098Smoke'
+          $app = Start-Process -FilePath $exe -ArgumentList "--user-data-dir=$profile" -WorkingDirectory $pkg.FullName -WindowStyle Hidden -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(35)
+            do {
+              $files = @(Get-Item (Join-Path $profile 'logs/traducao.txt') -ErrorAction SilentlyContinue)
+              $files += @(Get-ChildItem $env:APPDATA -Directory -Filter 'Ponte*' | ForEach-Object { Get-Item (Join-Path $_.FullName 'logs/traducao.txt') -ErrorAction SilentlyContinue })
+              $events = @($files | ForEach-Object { Get-Content -LiteralPath $_.FullName } | ForEach-Object { ($_ | ConvertFrom-Json).event })
+              if ($events -contains 'presenter.connected') { break }
+              if ($app.HasExited -or ($events | Where-Object { $_ -in @('presenter.credential-denied','presenter.access-denied','presenter.preload-error','presenter.load-failed') })) { break }
+              Start-Sleep -Milliseconds 300
+            } while ((Get-Date) -lt $deadline)
+            Write-Output ("Eventos: " + ($events -join ', '))
+            if ($events -notcontains 'presenter.connected') { throw 'A janela do apresentador não se autenticou' }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id -ErrorAction Stop }
+          }
+      - name: Publicar ZIP e checksum verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'ponte-traducao-v0.9.8'
+          $zip = 'dist/Ponte-Traducao-Windows.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne ((Get-Content "$zip.sha256") -split '\s+')[0]) { throw 'Checksum incorreto' }
+          gh release create $tag $zip "$zip.sha256" --draft --target 5838f8965f5e80a754ecc227be92e9af0182a4c8 --title "Ponte - Tradução ao vivo para Windows 0.9.8" --notes "Layout do apresentador mais compacto. Extraia o ZIP e execute Instalar.cmd."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release view $tag --json url,isDraft,assets --jq 'select(.isDraft == false) | .url'
+          exit $LASTEXITCODE
