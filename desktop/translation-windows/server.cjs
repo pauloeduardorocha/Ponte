@@ -148,7 +148,11 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
       client.on('close', () => { audience.delete(client); counts(); }); return;
     }
     let authenticated = false;
-    const timeout = setTimeout(() => client.close(1008, 'Authentication required'), 5000);
+    const rejectPresenter = (reason, closeReason) => {
+      log('presenter.access-denied', { reason });
+      client.close(1008, closeReason);
+    };
+    const timeout = setTimeout(() => rejectPresenter('timeout', 'Authentication required'), 5000);
     client.on('close', code => {
       clearTimeout(timeout);
       if (presenter === client) {
@@ -168,11 +172,14 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
     client.on('message', (raw, binary) => {
       client.isAlive = true;
       if (binary) { if (authenticated && presenter === client && channels.running) channels.audio(raw); return; }
-      let message; try { message = JSON.parse(raw.toString()); } catch { client.close(1008); return; }
-      if (!message || typeof message !== 'object') { client.close(1008); return; }
+      let message; try { message = JSON.parse(raw.toString()); } catch { rejectPresenter('invalid-message', 'Invalid message'); return; }
+      if (!message || typeof message !== 'object') { rejectPresenter('invalid-message', 'Invalid message'); return; }
       if (!authenticated) {
         const token = Buffer.from(typeof message.token === 'string' ? message.token : '');
-        if (token.length !== presenterToken.length || !timingSafeEqual(token, Buffer.from(presenterToken))) { client.close(1008, 'Access denied'); return; }
+        if (token.length !== presenterToken.length || !timingSafeEqual(token, Buffer.from(presenterToken))) {
+          rejectPresenter(token.length ? 'invalid-credential' : 'missing-credential', 'Access denied');
+          return;
+        }
         if (presenter) { client.close(1013, 'Presenter connected'); return; }
         clearTimeout(timeout);
         if (presenterTimeout) {

@@ -23,7 +23,11 @@ test('presenter authentication, live fan-out, audio, snapshots, clearing and dis
     stop() {}
     audio(bytes) { input = bytes; }
   }
-  const instance = createTranslationServer({ port: 0, host: '127.0.0.1', Bridge: FakeBridge });
+  const logs = [];
+  const instance = createTranslationServer({
+    port: 0, host: '127.0.0.1', Bridge: FakeBridge,
+    log: (event, fields) => logs.push({ event, ...fields }),
+  });
   t.after(() => instance.close());
   const info = await instance.listen(), url = new URL(info.presenterUrl);
   const base = `http://127.0.0.1:${url.port}`, origin = base;
@@ -39,6 +43,13 @@ test('presenter authentication, live fan-out, audio, snapshots, clearing and dis
   const bad = await connect('/presenter-ws');
   bad.socket.send(JSON.stringify({ token: 'incorrect' }));
   assert.equal((await once(bad.socket, 'close'))[0], 1008);
+  const missing = await connect('/presenter-ws');
+  missing.socket.send('{}');
+  assert.equal((await once(missing.socket, 'close'))[0], 1008);
+  assert.deepEqual(logs.filter(event => event.event === 'presenter.access-denied'), [
+    { event: 'presenter.access-denied', reason: 'invalid-credential' },
+    { event: 'presenter.access-denied', reason: 'missing-credential' },
+  ]);
   const presenter = await connect('/presenter-ws');
   presenter.socket.send(JSON.stringify({ token: url.hash.slice(1) }));
   const auth = await presenter.next(message => message.authenticated);

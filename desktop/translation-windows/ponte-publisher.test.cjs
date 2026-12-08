@@ -127,3 +127,37 @@ test('presenter forwards Windows connectivity recovery after authentication and 
   authenticate();
   assert.deepEqual(actions, ['network-online', 'network-online', 'stop']);
 });
+
+test('the installed presenter connects on a clean URL using its preload credential', async () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const token = 'a'.repeat(64);
+  const frames = [];
+  let socket;
+  const window = { addEventListener() {} };
+  vm.runInNewContext(fs.readFileSync(__dirname + '/presenter-preload.cjs', 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: (name, api) => { window[name] = api; } },
+      ipcRenderer: { invoke: async channel => {
+        assert.equal(channel, 'presenter:credential');
+        return token;
+      } },
+    }),
+  });
+  const script = fs.readFileSync(__dirname + '/transport.js', 'utf8');
+  for (let reload = 0; reload < 2; reload++) {
+    vm.runInNewContext(script, {
+      window, location: { hash: '', protocol: 'http:', host: '127.0.0.1:3210', pathname: '/presenter' },
+      WebSocket: class {
+        constructor(url) {
+          assert.equal(url, 'ws://127.0.0.1:3210/presenter-ws');
+          socket = this;
+        }
+        send(message) { frames.push(JSON.parse(message)); }
+      },
+    });
+    await new Promise(setImmediate);
+    socket.onopen();
+  }
+  assert.deepEqual(frames.map(frame => frame.token), [token, token]);
+});

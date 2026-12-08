@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, dialog, shell, Menu, powerMonitor } = require('electron');
+const { app, BrowserWindow, session, dialog, shell, Menu, powerMonitor, ipcMain } = require('electron');
 const { createTranslationServer } = require('./server.cjs');
 const path = require('node:path');
 const { platform } = require('node:process');
@@ -17,14 +17,30 @@ app.whenReady().then(async () => {
     await device.load();
     await require('node:fs/promises').rm(path.join(app.getPath('userData'), 'gemini-key.bin'), { force: true });
     const info = await instance.listen();
+    const presenterPage = new URL(info.presenterUrl);
+    const presenterToken = presenterPage.hash.slice(1);
+    presenterPage.hash = '';
+    presenterPage.hostname = '127.0.0.1';
+    ipcMain.handle('presenter:credential', event => {
+      const frame = event.senderFrame;
+      if (event.sender !== win?.webContents || !frame || frame.parent !== null || frame.url !== presenterPage.href) {
+        log('presenter.credential-denied');
+        return null;
+      }
+      return presenterToken;
+    });
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(contents === win?.webContents && permission === 'media'));
-    win = new BrowserWindow({ title: 'Ponte · Tradução ao vivo — ' + version, icon: path.join(__dirname, platform === 'win32' ? 'app-icon.ico' : 'app-icon.png'), width: 1280, height: 960, minWidth: 1040, minHeight: 700, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    win = new BrowserWindow({ title: 'Ponte · Tradução ao vivo — ' + version, icon: path.join(__dirname, platform === 'win32' ? 'app-icon.ico' : 'app-icon.png'), width: 1280, height: 960, minWidth: 1040, minHeight: 700, webPreferences: { preload: path.join(__dirname, 'presenter-preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
     win.webContents.setWindowOpenHandler(({ url }) => {
       try {
         const link = new URL(url);
         if (link.protocol === 'http:' && isPrivateIPv4(link.hostname) && link.port === String(instance.server.address().port) && link.pathname === '/listen/' + instance.room && !link.username && !link.password && !link.search && !link.hash) void shell.openExternal(link.href).catch(() => dialog.showErrorBox('Não foi possível abrir', 'Copie o link de acesso direto ou use o QR code.'));
       } catch { /* untrusted navigation stays blocked */ }
       return { action: 'deny' };
+    });
+    win.webContents.on('preload-error', () => log('presenter.preload-error'));
+    win.webContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
+      if (isMainFrame) log('presenter.load-failed', { code });
     });
     win.webContents.on('will-navigate', event => event.preventDefault());
     Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -48,7 +64,7 @@ app.whenReady().then(async () => {
       win.hide();
       instance.close().finally(() => { win.destroy(); app.quit(); });
     });
-    await win.loadURL(info.presenterUrl);
+    await win.loadURL(presenterPage.href);
     void checkUpdates();
   } catch (error) { dialog.showErrorBox('Não foi possível iniciar', error.code === 'EADDRINUSE' ? 'A porta 3210 já está em uso. Feche a outra instância do aplicativo.' : error.message); await instance.close(); app.quit(); }
 });

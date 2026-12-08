@@ -1,7 +1,10 @@
 (() => {
   const callbacks = [], pending = [];
-  const token = location.hash.slice(1);
-  history.replaceState(null, '', location.pathname);
+  let token;
+  if (!window.ponteDesktop) {
+    token = location.hash.slice(1) || history.state?.presenterToken;
+    if (location.hash) history.replaceState({ presenterToken: token }, '', location.pathname);
+  }
   let authenticated = false;
   let socket, delay = 500, stopPending = false;
   const notify = message => callbacks.forEach(callback => callback(message));
@@ -35,7 +38,7 @@
       authenticated = false;
       for (const resolve of pending.splice(0)) resolve();
       if (code === 1008) {
-        notify({ error: 'Acesso ao apresentador recusado. Reabra o aplicativo.' });
+        notify({ error: 'Acesso ao apresentador local recusado. Consulte Ajuda → Abrir pasta de logs.' });
         return;
       }
       notify({ reconnecting: true });
@@ -43,12 +46,11 @@
       delay = Math.min(delay * 2, 10000);
     };
   }
-  connect();
   window.translator = {
     connectDevice: () => { if (authenticated) socket.send(JSON.stringify({ action: 'connect-device' })); },
     cancelDeviceAuthorization: () => { if (authenticated) socket.send(JSON.stringify({ action: 'cancel-device-authorization' })); },
     startService: async () => {
-      if (!authenticated && socket.readyState < WebSocket.CLOSING) await new Promise(resolve => pending.push(resolve));
+      if (!authenticated && socket?.readyState < WebSocket.CLOSING) await new Promise(resolve => pending.push(resolve));
       if (!authenticated) throw Error('Página sem autorização. Reabra o aplicativo.');
       socket.send(JSON.stringify({ action: 'start-service' }));
     },
@@ -61,7 +63,7 @@
     },
     publishService: () => { if (authenticated) socket.send(JSON.stringify({ action: 'publish-service' })); },
     start: async key => {
-      if (!authenticated && socket.readyState < WebSocket.CLOSING) await new Promise(resolve => pending.push(resolve));
+      if (!authenticated && socket?.readyState < WebSocket.CLOSING) await new Promise(resolve => pending.push(resolve));
       if (!authenticated) throw new Error('Página sem autorização. Use o link privado do apresentador.');
       socket.send(JSON.stringify({ action: 'start', key }));
     },
@@ -76,4 +78,13 @@
     audio: data => { if (authenticated && socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 128000) socket.send(data); },
     listen: callback => callbacks.push(callback)
   };
+  if (window.ponteDesktop) {
+    void window.ponteDesktop.getPresenterCredential().then(credential => {
+      if (!credential) throw Error('Credencial local indisponível.');
+      token = credential;
+      connect();
+    }).catch(() => notify({ error: 'Não foi possível iniciar o apresentador local. Consulte Ajuda → Abrir pasta de logs.' }));
+  } else {
+    connect();
+  }
 })();

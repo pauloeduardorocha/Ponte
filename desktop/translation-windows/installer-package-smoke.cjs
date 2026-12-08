@@ -23,6 +23,7 @@ async function main() {
     assert.equal(JSON.parse(fs.readFileSync(packageFile, 'utf8')).version, expected);
     assert.equal(fs.existsSync(path.join(target, 'old-runtime-file.txt')), false);
     assert.ok(fs.existsSync(path.join(target, 'resources', 'app', 'update-checker.cjs')));
+    assert.ok(fs.existsSync(path.join(target, 'resources', 'app', 'presenter-preload.cjs')));
     running = spawn(path.join(target, 'Ponte-Traducao.exe'), ['-e', "console.log(typeof require('./resources/app/update-checker.cjs').createUpdateChecker);setInterval(()=>{},1000)"], { cwd: target, env: { ...process.env, LOCALAPPDATA: local, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(Error('packaged runtime did not start')), 10000);

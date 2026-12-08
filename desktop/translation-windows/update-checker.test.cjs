@@ -61,22 +61,26 @@ test('pagination finds releases beyond the first page', async () => {
 });
 const vm = require('node:vm'), fs = require('node:fs');
 test('desktop startup triggers a non-blocking check and exposes a manual menu action', async () => {
-  let ready, menu, options, loaded = false;
+  let ready, menu, options, loaded, credentialHandler;
   const checks = [], windows = [], pending = new Promise(() => {});
   let suspended = false;
   const powerMonitor = new (require("node:events").EventEmitter)();
   class Window {
     constructor(settings) { options = settings; windows.push(this); this.webContents = { setWindowOpenHandler() {}, on() {} }; }
-    async loadURL() { loaded = true; }
+    async loadURL(url) { loaded = url; }
     on() {}
     close() { suspended = true; }
   }
   const electron = { powerMonitor, app: { getPath: () => __dirname, whenReady: () => ({ then: callback => { ready = callback; } }), on() {} }, BrowserWindow: Window,
+    ipcMain: { handle: (name, handler) => {
+      assert.equal(name, 'presenter:credential');
+      credentialHandler = handler;
+    } },
     session: { defaultSession: { setPermissionRequestHandler() {} } }, dialog: {}, shell: {},
     Menu: { buildFromTemplate: template => template, setApplicationMenu: value => { menu = value; } },
   };
   vm.runInNewContext(fs.readFileSync(__dirname + '/main.cjs', 'utf8'), {
-    __dirname, require: name => {
+    __dirname, URL, require: name => {
       if (name === './desktop-oauth.cjs') return { createDevice: () => ({ load: async () => {} }) };
       if (name === 'node:fs/promises') return { rm: async () => {} };
       if (name === 'electron') return electron;
@@ -87,7 +91,16 @@ test('desktop startup triggers a non-blocking check and exposes a manual menu ac
     },
   });
   await ready();
-  assert.equal(loaded, true); assert.equal(windows.length, 1); assert.ok(options.title.endsWith(require('./package.json').version));
+  assert.equal(loaded, 'http://127.0.0.1:3210/presenter');
+  assert.equal(windows.length, 1);
+  assert.ok(options.title.endsWith(require('./package.json').version));
+  assert.ok(options.webPreferences.preload.endsWith('presenter-preload.cjs'));
+  const sender = windows[0].webContents;
+  const frame = { parent: null, url: loaded };
+  assert.equal(credentialHandler({ sender, senderFrame: frame }), 'test');
+  assert.equal(credentialHandler({ sender: {}, senderFrame: frame }), null);
+  assert.equal(credentialHandler({ sender, senderFrame: { ...frame, parent: {} } }), null);
+  assert.equal(credentialHandler({ sender, senderFrame: { ...frame, url: 'http://127.0.0.1:3210/listen/room' } }), null);
   assert.ok(options.icon.endsWith(process.platform === 'win32' ? 'app-icon.ico' : 'app-icon.png'));
   assert.equal(checks.length, 1, 'startup checks once without waiting for the network');
   menu.find(item => item.label === 'Ajuda').submenu[0].click();

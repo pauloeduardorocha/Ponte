@@ -14,7 +14,7 @@ fs.renameSync(path.join(destination, 'electron.exe'), path.join(destination, 'Po
 const iconStamp = spawnSync(process.execPath, [path.join(root, 'set-app-icon.cjs'), path.join(destination, 'Ponte-Traducao.exe'), path.join(root, 'app-icon.ico')], { stdio: 'inherit', windowsHide: true });
 if (iconStamp.status !== 0) throw new Error('Could not set executable icon.');
 fs.mkdirSync(application, { recursive: true });
-const sources = ['main.cjs','diagnostics.cjs','update-checker.cjs','server.cjs','network-address.cjs','qr-code.cjs','qr-code.LICENSE.txt','translation-channels.cjs','languages.js','language-flags.js','bridge.cjs','ponte-publisher.cjs','desktop-oauth.cjs','audio-codec.js','capture.js','transport.js','renderer.js','audience.js','playback.js','radio-stream.cjs','radio.js','index.html','audience.html','style.css','logo.png','app-icon.png','app-icon.ico','README.md'];
+const sources = ['main.cjs','presenter-preload.cjs','diagnostics.cjs','update-checker.cjs','server.cjs','network-address.cjs','qr-code.cjs','qr-code.LICENSE.txt','translation-channels.cjs','languages.js','language-flags.js','bridge.cjs','ponte-publisher.cjs','desktop-oauth.cjs','audio-codec.js','capture.js','transport.js','renderer.js','audience.js','playback.js','radio-stream.cjs','radio.js','index.html','audience.html','style.css','logo.png','app-icon.png','app-icon.ico','README.md'];
 for (const file of sources) fs.copyFileSync(path.join(root, file), path.join(application, file));
 fs.writeFileSync(path.join(application, 'package.json'), JSON.stringify({ name: 'ponte-traducao', productName: 'Ponte · Tradução ao vivo', version, main: 'main.cjs' }, null, 2));
 fs.cpSync(path.join(root, 'flags'), path.join(application, 'flags'), { recursive: true });
