@@ -1,0 +1,90 @@
+name: Validar botão Sign in e publicar Ponte 0.9.9
+on:
+  push:
+    branches: [release/ponte-traducao-0.9.9]
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop/translation-windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run check
+      - run: npm test
+      - run: npm run package:windows
+      - name: Confirmar Sign in habilitado em uma janela Electron
+        run: |
+          $pkg = Get-ChildItem dist -Directory -Filter 'Ponte-Traducao-0.9.9-*' | Select-Object -First 1
+          if (-not $pkg) { throw 'Pacote não encontrado' }
+          $env:PONTE_SMOKE_ENTRY = Join-Path $pkg.FullName 'resources/app/main.cjs'
+          $smoke = Join-Path $env:RUNNER_TEMP 'Ponte099Smoke'
+          New-Item -ItemType Directory -Path $smoke -Force | Out-Null
+          Set-Content -LiteralPath (Join-Path $smoke 'package.json') -Value '{"name":"ponte-smoke","main":"smoke.cjs"}' -Encoding utf8
+          @'
+          const { app } = require('electron');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const profile = path.join(__dirname, 'profile');
+          fs.mkdirSync(profile, { recursive: true });
+          app.setPath('userData', profile);
+          setTimeout(() => { console.error('Sign in não ficou disponível'); app.exit(1); }, 25000);
+          app.on('web-contents-created', (_event, contents) => {
+            contents.on('did-finish-load', async () => {
+              if (new URL(contents.getURL()).pathname !== '/presenter') return;
+              try {
+                for (let i = 0; i < 80; i++) {
+                  const enabled = await contents.executeJavaScript(
+                    'document.getElementById("sign-in-screen")?.hidden === false && document.getElementById("connect-device")?.disabled === false'
+                  );
+                  if (enabled) {
+                    fs.writeFileSync(path.join(__dirname, 'signin-ok.txt'), 'Sign in enabled');
+                    app.exit(0);
+                    return;
+                  }
+                  await new Promise(resolve => setTimeout(resolve, 200));
+                }
+                app.exit(1);
+              } catch (error) {
+                console.error(error);
+                app.exit(1);
+              }
+            });
+          });
+          require(process.env.PONTE_SMOKE_ENTRY);
+          '@ | Set-Content -LiteralPath (Join-Path $smoke 'smoke.cjs') -Encoding utf8
+          $electron = (Resolve-Path node_modules/electron/dist/electron.exe).Path
+          $proc = Start-Process -FilePath $electron -ArgumentList ('"' + $smoke + '"') -WindowStyle Hidden -PassThru
+          try {
+            if (-not $proc.WaitForExit(35000)) { throw 'A janela não terminou o teste no prazo' }
+            if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $smoke 'signin-ok.txt'))) {
+              Get-Content -LiteralPath (Join-Path $smoke 'profile/logs/traducao.txt') -ErrorAction SilentlyContinue
+              throw 'Botão Sign in não habilitou no app empacotado'
+            }
+            Get-Content -LiteralPath (Join-Path $smoke 'signin-ok.txt')
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -ErrorAction Stop }
+          }
+      - name: Publicar ZIP e checksum verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'ponte-traducao-v0.9.9'
+          $zip = 'dist/Ponte-Traducao-Windows.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne ((Get-Content "$zip.sha256") -split '\s+')[0]) { throw 'Checksum incorreto' }
+          gh release create $tag $zip "$zip.sha256" --draft --target 30aa48337a1eba0eec69a38ff3e2c37f50047f57 --title "Ponte - Tradução ao vivo para Windows 0.9.9" --notes "Corrige a habilitação do botão Sign in ao iniciar o aplicativo. Extraia o ZIP e execute Instalar.cmd."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release view $tag --json url,isDraft,assets --jq 'select(.isDraft == false) | .url'
+          exit $LASTEXITCODE
