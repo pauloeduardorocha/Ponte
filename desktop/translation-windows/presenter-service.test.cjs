@@ -291,3 +291,44 @@ test(
     host.close();
   },
 );
+
+test("a revoked device returns to Sign in and can authorize again without restarting", { timeout: 5000 }, async (t) => {
+  const oldToken = "a".repeat(64), newToken = "b".repeat(64);
+  const api = http.createServer((req, res) => {
+    assert.match(req.url, /session-token$/);
+    assert.equal(req.headers.authorization, "Bearer " + oldToken);
+    res.writeHead(401, { "Content-Type": "application/json" }).end("{}");
+  });
+  await new Promise(resolve => api.listen(0, "127.0.0.1", resolve));
+  const configuration = { apiUrl: "http://127.0.0.1:" + api.address().port + "/api/v1", token: oldToken };
+  const invalidated = [];
+  const device = {
+    configuration,
+    async invalidate(token) { invalidated.push(token); this.configuration = null; },
+    async connect() { this.configuration = { ...configuration, token: newToken }; },
+  };
+  const server = createTranslationServer({
+    device, port: 0, host: "127.0.0.1",
+    networkInterfaces: () => interfaces,
+    getPreferredAddress: async () => "192.168.10.20",
+  });
+  t.after(async () => {
+    await server.close();
+    await new Promise(resolve => api.close(resolve));
+  });
+  const url = new URL((await server.listen()).presenterUrl);
+  const host = new WebSocket(url.origin.replace("http:", "ws:") + "/presenter-ws", { origin: url.origin });
+  const next = inbox(host);
+  await once(host, "open");
+  const send = action => host.send(JSON.stringify({ action }));
+  host.send(JSON.stringify({ token: url.hash.slice(1) }));
+  assert.equal((await next(m => m.authenticated)).authorized, true);
+  send("start-service");
+  assert.equal((await next(m => m.deviceRevoked)).authorized, false);
+  await next(m => m.running === false);
+  assert.deepEqual(invalidated, [oldToken]);
+  send("connect-device");
+  const authorized = await next(m => m.authorized === true && m.authorizing === false);
+  assert.equal(authorized.deviceRevoked, false);
+  assert.equal(device.configuration.token, newToken);
+});

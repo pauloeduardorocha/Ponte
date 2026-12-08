@@ -107,7 +107,7 @@ async function authorize(openExternal, request = fetch, signal) {
 }
 
 function createDevice(file, storage, openExternal, grant = authorize) {
-  let token, pending;
+  let token, pending, removal;
   return {
     async load() {
       if (!storage.isEncryptionAvailable())
@@ -122,9 +122,16 @@ function createDevice(file, storage, openExternal, grant = authorize) {
     get configuration() {
       return token && { token, apiUrl, appOrigin: origin };
     },
+    async invalidate(rejectedToken) {
+      if (!token || token !== rejectedToken) return;
+      token = undefined;
+      removal = fs.rm(file, { force: true });
+      await removal;
+    },
     async connect(_openInPresenter, signal) {
       if (pending) return pending;
       pending = (async () => {
+        await removal?.catch(() => {});
         const granted = await grant(openExternal, fetch, signal);
         const temporary = file + '.' + randomUUID();
         try {

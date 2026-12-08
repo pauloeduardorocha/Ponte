@@ -4,7 +4,7 @@ const retryDelays = [3000, 6000, 12000, 24000, 48000, 60000];
 
 class PontePublisher {
   retryStep = 0;
-  constructor(emit, request = fetch, log = () => {}, currentUrl = url => url) { this.currentUrl = currentUrl; this.log = log; this.emit = emit; this.request = request; this.sessionId = randomUUID(); this.generation = 0; }
+  constructor(emit, request = fetch, log = () => {}, currentUrl = url => url, onUnauthorized = () => {}) { this.onUnauthorized = onUnauthorized; this.currentUrl = currentUrl; this.log = log; this.emit = emit; this.request = request; this.sessionId = randomUUID(); this.generation = 0; }
   configure(value) {
     if (this.published || this.busy) throw new Error('Retire a publicação antes de alterar a ligação.');
     let configuration;
@@ -21,12 +21,15 @@ class PontePublisher {
     this.emit({ publication: { configured: true, published: false } });
   }
   async call(action, body) {
-    if (!this.configuration) throw new Error('Conecte o aplicativo ao Ponte primeiro.');
+    const configuration = this.configuration;
+    if (!configuration) throw new Error('Conecte o aplicativo ao Ponte primeiro.');
     if (action === "publish") body = { audienceUrl: this.currentUrl(body.audienceUrl) };
-    const response = await this.request(`${this.configuration.apiUrl}/live-translation/${action}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.configuration.token}` },
+    const response = await this.request(`${configuration.apiUrl}/live-translation/${action}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${configuration.token}` },
       body: JSON.stringify({ sessionId: this.sessionId, ...body }), signal: AbortSignal.timeout(action === 'session-token' ? 12000 : 8000), redirect: 'error'
     });
+    if (response.status === 401 && this.configuration === configuration)
+      this.onUnauthorized(configuration.token);
     if (!response.ok) throw Object.assign(new Error(response.status === 401 ? 'Ligação revogada. Gere outra na administração do Ponte.' : `Não foi possível atualizar a publicação no Ponte (${response.status}).`), { status: response.status });
     return response.json();
   }
@@ -35,9 +38,14 @@ class PontePublisher {
     this.cancelRetry();
     this.busy = true;
     const generation = ++this.generation;
+    const configuration = this.configuration;
     try {
       const result = await this.call('publish', { audienceUrl });
-      if (generation !== this.generation) { await this.call('unpublish', {}).catch(() => {}); return; }
+      if (generation !== this.generation) {
+        if (this.configuration === configuration)
+          await this.call('unpublish', {}).catch(() => {});
+        return;
+      }
       this.retryStep = 0;
       this.log('ponte.published'); this.leasePossible = true; this.published = true; this.audienceUrl = audienceUrl;
       this.emit({ publication: { configured: true, published: true, expiresAt: result.expiresAt } });
@@ -74,6 +82,16 @@ class PontePublisher {
   cancelRetry() {
     clearTimeout(this.retryTimer);
     this.retryNow = undefined;
+  }
+  clearAuthorization() {
+    this.cancelRetry();
+    this.retryStep = 0;
+    ++this.generation;
+    clearInterval(this.timer);
+    this.leasePossible = false;
+    this.published = false;
+    this.configuration = null;
+    this.origin = null;
   }
   async unpublish() {
     this.cancelRetry();

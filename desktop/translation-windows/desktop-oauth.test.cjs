@@ -86,6 +86,13 @@ test('Windows authorization survives reopening and simultaneous clicks share one
   const reopened = createDevice(file, storage, null);
   await reopened.load();
   assert.equal(reopened.configuration.token, granted);
+  await reopened.invalidate('b'.repeat(64));
+  assert.equal(reopened.configuration.token, granted);
+  await reopened.invalidate(granted);
+  assert.equal(reopened.configuration, undefined);
+  const afterRevocation = createDevice(file, storage, null);
+  await afterRevocation.load();
+  assert.equal(afterRevocation.configuration, undefined);
 });
 
 test('each channel connection requests a fresh token and stopping discards a late response', async () => {

@@ -169,3 +169,24 @@ test('the installed presenter connects on a clean URL using its preload credenti
   assert.deepEqual(frames.map(frame => frame.token), [token, token]);
   assert.deepEqual(notifications, [true, true]);
 });
+
+test('only a 401 for the current Ponte credential requests renewal', async () => {
+  const revoked = [];
+  let respond;
+  const publisher = new PontePublisher(() => {}, () => new Promise(resolve => { respond = resolve; }), undefined, undefined, token => revoked.push(token));
+  const configure = token => publisher.configure(JSON.stringify({ apiUrl: 'https://ponte.example/api/v1', token }));
+  const oldToken = 'a'.repeat(64), newToken = 'b'.repeat(64);
+  configure(oldToken);
+  const oldRequest = publisher.call('session-token', {});
+  configure(newToken);
+  respond(Response.json({}, { status: 401 }));
+  await assert.rejects(oldRequest, { status: 401 });
+  const unavailable = publisher.call('session-token', {});
+  respond(Response.json({}, { status: 503 }));
+  await assert.rejects(unavailable, { status: 503 });
+  assert.deepEqual(revoked, []);
+  const rejected = publisher.call('session-token', {});
+  respond(Response.json({}, { status: 401 }));
+  await assert.rejects(rejected, { status: 401 });
+  assert.deepEqual(revoked, [newToken]);
+});

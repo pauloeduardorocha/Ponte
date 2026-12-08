@@ -230,7 +230,7 @@ $("copy-link").onclick = async () => {
     $("link-status").textContent = "Selecione e copie o link acima.";
   }
 };
-function stop(message = "Transmissão parada") {
+function stop(message = "Transmissão parada", notifyServer = true) {
   generation++;
   microphoneLost = false;
   replacingMicrophone = false;
@@ -242,7 +242,7 @@ function stop(message = "Transmissão parada") {
   $("publication-status").textContent = "";
   monitorId = null;
   window.translator.monitor(null);
-  window.translator.stop();
+  if (notifyServer) window.translator.stop();
   capture?.disconnect();
   source?.disconnect();
   stream?.getTracks().forEach((track) => track.stop());
@@ -409,11 +409,15 @@ window.translator.listen((message) => {
   if (typeof message.authorized === "boolean") {
     authorized = message.authorized;
     authorizing = Boolean(message.authorizing);
+    const revocationNotice = "Autorização revogada. Clique em Sign in para autorizar este computador novamente.";
     $("sign-in-status").textContent = message.deviceError
       ? "Não foi possível autorizar. Tente novamente."
       : authorizing
         ? "Confirme a autorização no navegador."
-        : "";
+        : message.deviceRevoked
+          ? revocationNotice
+          : "";
+    if (message.deviceRevoked && active) stop(revocationNotice, false);
     if (authorized && !message.authenticated)
       $("status").textContent = "Computador autorizado.";
     renderActions();

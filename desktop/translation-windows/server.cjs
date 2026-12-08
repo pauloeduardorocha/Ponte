@@ -14,7 +14,7 @@ const languageFlags = require('./language-flags.js');
 function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = TranslationBridge, device, log = () => {}, networkInterfaces = os.networkInterfaces, getPreferredAddress = preferredAddress } = {}) {
   const presenterToken = randomBytes(32).toString('hex'), room = randomBytes(12).toString('hex');
   let presenter = null, audienceUrl = null, serviceGeneration = 0, autoPublish = false, publishing = false, wasRunning = false;
-  let authorization;
+  let authorization, credentialCleanup, deviceRevoked = false;
   let presenterTimeout, closing = false;
   const audience = new Set();
   const send = (client, data) => {
@@ -41,7 +41,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
     }
     if (!current) throw Error('Aguardando a rede local da igreja.');
     return current;
-  });
+  }, handleRevokedDevice);
   const selectedSnapshot = client => {
     const channel = channels.channels.get(client.channelId);
     return { selectedChannel: channel?.id ?? null, channelId: channel?.id ?? null, state: channel?.state ?? 'idle', snapshot: channel?.transcript ?? '', reset: true };
@@ -190,7 +190,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
         presenter = client;
         client.monitorChannel = message.monitorChannel;
         client.canResume = message.canResume === true; authenticated = true; log('presenter.connected');
-        send(client, { authenticated: true, authorized: Boolean(device?.configuration), authorizing: Boolean(authorization), publication: { published: Boolean(publisher.published), publishing }, links: audienceLinks(), audienceUrl, viewers: audience.size, channels: channels.list(), running: channels.running, state: channels.state }); return;
+        send(client, { authenticated: true, authorized: Boolean(device?.configuration), deviceRevoked, authorizing: Boolean(authorization), publication: { published: Boolean(publisher.published), publishing }, links: audienceLinks(), audienceUrl, viewers: audience.size, channels: channels.list(), running: channels.running, state: channels.state }); return;
       }
       if (message.action === 'monitor') {
         client.monitorChannel = channels.channels.has(message.channelId) ? message.channelId : null;
@@ -235,6 +235,17 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
       } else if (message.action === 'unpublish') void publisher.unpublish();
     });
   });
+  function handleRevokedDevice(token) {
+    if (!device?.invalidate || device.configuration?.token !== token) return;
+    credentialCleanup = device.invalidate(token).catch(() => log('device.cleanup-failed'));
+    deviceRevoked = true;
+    log('device.revoked');
+    autoPublish = false;
+    serviceGeneration++;
+    publisher.clearAuthorization();
+    if (presenter) send(presenter, { authorized: false, deviceRevoked: true });
+    channels.stop();
+  }
   function beginAuthorization(client) {
     const previous = authorization;
     previous?.controller.abort();
@@ -252,6 +263,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
           await device.connect(async url => {
             if (presenter === client) send(client, { localConsent: url });
           }, controller.signal);
+          deviceRevoked = false;
         }
       } catch {
         if (!controller.signal.aborted)
@@ -262,6 +274,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
           if (presenter) send(presenter, {
             authorized: Boolean(device.configuration),
             authorizing: false,
+            deviceRevoked,
             deviceError,
           });
         }
@@ -319,7 +332,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
       server.once('error', reject);
       server.listen(port, host, async () => { server.removeListener('error', reject); audienceUrl = selectAudienceUrl(audienceLinks(), networkInterfaces(), await getPreferredAddress()); resolve({ presenterUrl: `http://localhost:${server.address().port}/presenter#${presenterToken}`, audienceLinks: audienceLinks() }); });
     }),
-    close: async () => { closing = true; authorization?.controller.abort(); clearTimeout(presenterTimeout); clearInterval(heartbeat); channels.stop(); await publisher.unpublish(); for (const client of wss.clients) client.terminate(); wss.close(); return new Promise(resolve => server.close(resolve)); }
+    close: async () => { closing = true; authorization?.controller.abort(); clearTimeout(presenterTimeout); clearInterval(heartbeat); channels.stop(); await publisher.unpublish(); await credentialCleanup; for (const client of wss.clients) client.terminate(); wss.close(); return new Promise(resolve => server.close(resolve)); }
   };
 }
 module.exports = { createTranslationServer };
