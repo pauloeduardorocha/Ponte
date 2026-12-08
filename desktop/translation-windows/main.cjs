@@ -44,7 +44,12 @@ app.whenReady().then(async () => {
     });
     win.webContents.on('will-navigate', event => event.preventDefault());
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: 'Aplicativo', submenu: [{ role: 'quit', label: 'Sair' }] },
+      { label: 'Aplicativo', submenu: [
+        { label: 'Sign in', click: () => instance.signInDevice() },
+        { label: 'Sign out', click: () => void instance.signOutDevice() },
+        { type: 'separator' },
+        { role: 'quit', label: 'Sair' },
+      ] },
       { label: 'Editar', submenu: [{ role: 'undo', label: 'Desfazer' }, { role: 'redo', label: 'Refazer' }, { type: 'separator' }, { role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' }, { role: 'selectAll', label: 'Selecionar tudo' }] },
       { label: 'Ajuda', submenu: [
         { label: 'Verificar atualizações…', click: () => void checkUpdates({ manual: true }) },

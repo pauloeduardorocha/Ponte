@@ -332,3 +332,55 @@ test("a revoked device returns to Sign in and can authorize again without restar
   assert.equal(authorized.deviceRevoked, false);
   assert.equal(device.configuration.token, newToken);
 });
+
+test("menu sign-out stops a live session, unpublishes, and permits sign-in again", { timeout: 5000 }, async (t) => {
+  const calls = [];
+  const firstToken = "a".repeat(64), nextToken = "b".repeat(64);
+  const api = http.createServer((req, res) => {
+    req.resume();
+    calls.push({ action: req.url.split("/").at(-1), auth: req.headers.authorization });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ token: "auth_tokens/mock" }));
+  });
+  await new Promise(resolve => api.listen(0, "127.0.0.1", resolve));
+  const configuration = { apiUrl: "http://127.0.0.1:" + api.address().port + "/api/v1", token: firstToken };
+  const device = {
+    configuration,
+    async invalidate(token) { assert.equal(token, firstToken); this.configuration = null; },
+    async connect() { this.configuration = { ...configuration, token: nextToken }; },
+  };
+  class Bridge {
+    constructor(emit) { this.emit = emit; }
+    start(source) { void source().then(() => this.emit({ ready: true })); }
+    stop() {}
+  }
+  const server = createTranslationServer({
+    device, Bridge, port: 0, host: "127.0.0.1",
+    networkInterfaces: () => interfaces,
+    getPreferredAddress: async () => "192.168.10.20",
+  });
+  t.after(async () => {
+    await server.close();
+    await new Promise(resolve => api.close(resolve));
+  });
+  const url = new URL((await server.listen()).presenterUrl);
+  const host = new WebSocket(url.origin.replace("http:", "ws:") + "/presenter-ws", { origin: url.origin });
+  const next = inbox(host);
+  await once(host, "open");
+  host.send(JSON.stringify({ token: url.hash.slice(1) }));
+  assert.equal((await next(m => m.authenticated)).authorized, true);
+  host.send(JSON.stringify({ action: "start-service" }));
+  await next(m => m.publication?.published);
+
+  await server.signOutDevice();
+  const signedOut = await next(m => m.deviceSignedOut && m.signingOut === false);
+  assert.equal(signedOut.authorized, false);
+  assert.equal(device.configuration, null);
+  assert.deepEqual(calls, ["session-token", "publish", "unpublish"].map(action => ({
+    action, auth: "Bearer " + firstToken,
+  })));
+
+  server.signInDevice();
+  assert.equal((await next(m => m.authorized && m.authorizing === false)).deviceRevoked, false);
+  assert.equal(device.configuration.token, nextToken);
+});

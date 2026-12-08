@@ -63,7 +63,7 @@ const vm = require('node:vm'), fs = require('node:fs');
 test('desktop startup triggers a non-blocking check and exposes a manual menu action', async () => {
   let ready, menu, options, loaded, credentialHandler;
   const checks = [], windows = [], pending = new Promise(() => {});
-  let suspended = false;
+  let suspended = false, signIns = 0, signOuts = 0;
   const powerMonitor = new (require("node:events").EventEmitter)();
   class Window {
     constructor(settings) { options = settings; windows.push(this); this.webContents = { setWindowOpenHandler() {}, on() {} }; }
@@ -85,7 +85,7 @@ test('desktop startup triggers a non-blocking check and exposes a manual menu ac
       if (name === 'node:fs/promises') return { rm: async () => {} };
       if (name === 'electron') return electron;
       if (name === './diagnostics.cjs') return { createDiagnostics: () => () => {} };
-      if (name === './server.cjs') return { createTranslationServer: () => ({ listen: async () => ({ presenterUrl: 'http://localhost:3210/presenter#test' }) }) };
+      if (name === './server.cjs') return { createTranslationServer: () => ({ signInDevice: () => { signIns++; }, signOutDevice: async () => { signOuts++; }, listen: async () => ({ presenterUrl: 'http://localhost:3210/presenter#test' }) }) };
       if (name === './update-checker.cjs') return { createUpdateChecker: config => { assert.equal(config.version, require('./package.json').version); return settings => { checks.push(settings); return pending; }; } };
       return require(name);
     },
@@ -105,6 +105,11 @@ test('desktop startup triggers a non-blocking check and exposes a manual menu ac
   assert.equal(checks.length, 1, 'startup checks once without waiting for the network');
   menu.find(item => item.label === 'Ajuda').submenu[0].click();
   assert.equal(checks[1].manual, true);
+  const applicationMenu = menu.find(item => item.label === 'Aplicativo').submenu;
+  applicationMenu.find(item => item.label === 'Sign in').click();
+  applicationMenu.find(item => item.label === 'Sign out').click();
+  assert.equal(signIns, 1);
+  assert.equal(signOuts, 1);
   powerMonitor.emit("suspend");
   assert.equal(suspended, true);
 });

@@ -20,8 +20,7 @@ class PontePublisher {
     this.origin = appOrigin.origin;
     this.emit({ publication: { configured: true, published: false } });
   }
-  async call(action, body) {
-    const configuration = this.configuration;
+  async call(action, body, configuration = this.configuration) {
     if (!configuration) throw new Error('Conecte o aplicativo ao Ponte primeiro.');
     if (action === "publish") body = { audienceUrl: this.currentUrl(body.audienceUrl) };
     const response = await this.request(`${configuration.apiUrl}/live-translation/${action}`, {
@@ -42,8 +41,7 @@ class PontePublisher {
     try {
       const result = await this.call('publish', { audienceUrl });
       if (generation !== this.generation) {
-        if (this.configuration === configuration)
-          await this.call('unpublish', {}).catch(() => {});
+        await this.call('unpublish', {}, configuration).catch(() => {});
         return;
       }
       this.retryStep = 0;
@@ -97,10 +95,11 @@ class PontePublisher {
     this.cancelRetry();
     this.retryStep = 0;
     ++this.generation; clearInterval(this.timer);
+    const configuration = this.configuration;
     const wasPublished = this.leasePossible; this.leasePossible = false; this.published = false;
     if (wasPublished) {
       await this.renewal?.catch(() => {});
-      try { await this.call('unpublish', {}); }
+      try { await this.call('unpublish', {}, configuration); }
       catch { this.emit({ publication: { configured: Boolean(this.configuration), published: false, error: 'Sem confirmação do Ponte. A publicação expira automaticamente em até 2 minutos.' } }); return; }
     }
     this.emit({ publication: { configured: Boolean(this.configuration), published: false } });

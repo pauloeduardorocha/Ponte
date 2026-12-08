@@ -10,7 +10,7 @@ let context,
   microphoneLost = false,
   replacingMicrophone = false,
   connected = false;
-let authorized = false, authorizing = false;
+let authorized = false, authorizing = false, signingOut = false;
 $("connect-device").onclick = () => { window.translator.connectDevice(); };
 let published = false,
   publishing = false,
@@ -53,7 +53,7 @@ function renderSignIn() {
   const wasVisible = !screen.hidden;
   screen.hidden = authorized;
   content.inert = !authorized;
-  signIn.disabled = !connected;
+  signIn.disabled = !connected || signingOut;
   if (!authorized && !signIn.disabled && wasDisabled) signIn.focus();
   if (authorized && wasVisible) {
     void microphones().catch(() => {});
@@ -409,15 +409,19 @@ window.translator.listen((message) => {
   if (typeof message.authorized === "boolean") {
     authorized = message.authorized;
     authorizing = Boolean(message.authorizing);
-    const revocationNotice = "Autorização revogada. Clique em Sign in para autorizar este computador novamente.";
-    $("sign-in-status").textContent = message.deviceError
-      ? "Não foi possível autorizar. Tente novamente."
-      : authorizing
-        ? "Confirme a autorização no navegador."
-        : message.deviceRevoked
-          ? revocationNotice
-          : "";
-    if (message.deviceRevoked && active) stop(revocationNotice, false);
+    signingOut = Boolean(message.signingOut);
+    let accountNotice = "";
+    if (message.deviceRevoked)
+      accountNotice = "Autorização revogada. Clique em Sign in para autorizar este computador novamente.";
+    else if (signingOut)
+      accountNotice = "Encerrando sessão…";
+    else if (message.deviceSignedOut)
+      accountNotice = "Sessão encerrada. Clique em Sign in para entrar novamente.";
+    if (message.deviceError) accountNotice = "Não foi possível autorizar. Tente novamente.";
+    else if (authorizing && !signingOut) accountNotice = "Confirme a autorização no navegador.";
+    $("sign-in-status").textContent = accountNotice;
+    if ((message.deviceRevoked || signingOut || message.deviceSignedOut) && active)
+      stop(accountNotice, false);
     if (authorized && !message.authenticated)
       $("status").textContent = "Computador autorizado.";
     renderActions();

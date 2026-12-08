@@ -14,7 +14,7 @@ const languageFlags = require('./language-flags.js');
 function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = TranslationBridge, device, log = () => {}, networkInterfaces = os.networkInterfaces, getPreferredAddress = preferredAddress } = {}) {
   const presenterToken = randomBytes(32).toString('hex'), room = randomBytes(12).toString('hex');
   let presenter = null, audienceUrl = null, serviceGeneration = 0, autoPublish = false, publishing = false, wasRunning = false;
-  let authorization, credentialCleanup, deviceRevoked = false;
+  let authorization, credentialCleanup, signingOut, deviceRevoked = false;
   let presenterTimeout, closing = false;
   const audience = new Set();
   const send = (client, data) => {
@@ -190,7 +190,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
         presenter = client;
         client.monitorChannel = message.monitorChannel;
         client.canResume = message.canResume === true; authenticated = true; log('presenter.connected');
-        send(client, { authenticated: true, authorized: Boolean(device?.configuration), deviceRevoked, authorizing: Boolean(authorization), publication: { published: Boolean(publisher.published), publishing }, links: audienceLinks(), audienceUrl, viewers: audience.size, channels: channels.list(), running: channels.running, state: channels.state }); return;
+        send(client, { authenticated: true, authorized: !signingOut && Boolean(device?.configuration), deviceRevoked, signingOut: Boolean(signingOut), authorizing: Boolean(authorization), publication: { published: Boolean(publisher.published), publishing }, links: audienceLinks(), audienceUrl, viewers: audience.size, channels: channels.list(), running: channels.running, state: channels.state }); return;
       }
       if (message.action === 'monitor') {
         client.monitorChannel = channels.channels.has(message.channelId) ? message.channelId : null;
@@ -203,8 +203,8 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
         }
         return;
       }
-      if (message.action === 'connect-device' && device && !channels.running) {
-        beginAuthorization(client);
+      if (message.action === 'connect-device') {
+        signInDevice();
         return;
       }
       if (message.action === 'cancel-device-authorization') {
@@ -236,7 +236,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
     });
   });
   function handleRevokedDevice(token) {
-    if (!device?.invalidate || device.configuration?.token !== token) return;
+    if (signingOut || !device?.invalidate || device.configuration?.token !== token) return;
     credentialCleanup = device.invalidate(token).catch(() => log('device.cleanup-failed'));
     deviceRevoked = true;
     log('device.revoked');
@@ -245,6 +245,43 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
     publisher.clearAuthorization();
     if (presenter) send(presenter, { authorized: false, deviceRevoked: true });
     channels.stop();
+  }
+  function signOutDevice() {
+    if (signingOut) return signingOut;
+    if (closing || !device?.invalidate || (!device.configuration && !authorization))
+      return Promise.resolve();
+
+    signingOut = Promise.resolve().then(async () => {
+      const currentAuthorization = authorization;
+      currentAuthorization?.controller.abort();
+      autoPublish = false;
+      serviceGeneration++;
+      deviceRevoked = false;
+      if (presenter) send(presenter, {
+        authorized: false, signingOut: true, deviceSignedOut: true,
+      });
+      const withdrawal = publisher.unpublish();
+      channels.stop();
+      await currentAuthorization?.done;
+      const token = device.configuration?.token;
+      if (token) {
+        await device.invalidate(token).catch(() => log('device.cleanup-failed'));
+      }
+      publisher.clearAuthorization();
+      await withdrawal;
+      log('device.signed-out');
+    }).finally(() => {
+      signingOut = undefined;
+      if (presenter) send(presenter, {
+        authorized: false, signingOut: false, authorizing: false, deviceSignedOut: true,
+      });
+    });
+    return signingOut;
+  }
+  function signInDevice() {
+    if (!presenter || closing || !device || device.configuration || signingOut || channels.running)
+      return;
+    beginAuthorization(presenter);
   }
   function beginAuthorization(client) {
     const previous = authorization;
@@ -271,7 +308,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
       } finally {
         if (authorization === attempt) {
           authorization = undefined;
-          if (presenter) send(presenter, {
+          if (presenter && !signingOut) send(presenter, {
             authorized: Boolean(device.configuration),
             authorizing: false,
             deviceRevoked,
@@ -299,7 +336,7 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
   async function startService(client) {
     if (channels.running) { send(client, { serviceError: 'A tradução já está em andamento.' }); return; }
     if (!channels.channels.size) { send(client, { serviceError: 'Abra pelo menos um canal antes de iniciar.' }); return; }
-    if (!device?.configuration || authorization) { send(client, { serviceError: 'Conecte este computador ao Ponte.' }); return; }
+    if (!device?.configuration || authorization || signingOut) { send(client, { serviceError: 'Conecte este computador ao Ponte.' }); return; }
     const generation = ++serviceGeneration;
     try {
       publisher.configure(JSON.stringify(device.configuration));
@@ -327,12 +364,12 @@ function createTranslationServer({ port = 3210, host = '0.0.0.0', Bridge = Trans
     return [`http://localhost:${actualPort}/listen/${room}`, ...ips.map(ip => `http://${ip}:${actualPort}/listen/${room}`)];
   }
   return {
-    server, room,
+    server, room, signInDevice, signOutDevice,
     listen: () => new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(port, host, async () => { server.removeListener('error', reject); audienceUrl = selectAudienceUrl(audienceLinks(), networkInterfaces(), await getPreferredAddress()); resolve({ presenterUrl: `http://localhost:${server.address().port}/presenter#${presenterToken}`, audienceLinks: audienceLinks() }); });
     }),
-    close: async () => { closing = true; authorization?.controller.abort(); clearTimeout(presenterTimeout); clearInterval(heartbeat); channels.stop(); await publisher.unpublish(); await credentialCleanup; for (const client of wss.clients) client.terminate(); wss.close(); return new Promise(resolve => server.close(resolve)); }
+    close: async () => { closing = true; authorization?.controller.abort(); clearTimeout(presenterTimeout); clearInterval(heartbeat); channels.stop(); await publisher.unpublish(); await signingOut; await credentialCleanup; for (const client of wss.clients) client.terminate(); wss.close(); return new Promise(resolve => server.close(resolve)); }
   };
 }
 module.exports = { createTranslationServer };
