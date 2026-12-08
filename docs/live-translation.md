@@ -56,6 +56,8 @@ O aplicativo escolhe automaticamente o endereço IPv4 privado da rede, considera
 
 Na página do ouvinte, o ícone de partilha abre a página do QR code em outra aba. O áudio da tradução continua na aba original.
 
+Depois de escolher um canal, os indicadores abaixo das bandeiras mostram o carregamento e o estado do áudio e do texto separadamente. A bandeira mostra o ícone da próxima ação, reproduzir ou pausar.
+
 No protocolo local, start-service recebe key e configuration e coordena a conexão dos canais e a publicação; publish-service repete somente a publicação. A URL selecionada é enviada ao apresentador como audienceUrl. /qr/<sala>.svg entrega o QR do endereço atual. A biblioteca de QR é distribuída em um módulo pequeno, com licenças incluídas; o leitor independente jsqr é uma dependência apenas de desenvolvimento. A fonte do módulo está em scripts/translation-windows/qr-entry.mjs e o build em build-qr.mjs.
 
 ## Configuração e uso

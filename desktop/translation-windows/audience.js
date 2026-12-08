@@ -2,7 +2,11 @@
   const text = document.getElementById("text"),
     status = document.getElementById("status"),
     grid = document.getElementById("listener-channel"),
-    notice = document.getElementById("channel-notice");
+    notice = document.getElementById("channel-notice"),
+    channelStatus = document.getElementById("listener-status"),
+    audioIndicator = document.getElementById("audio-indicator"),
+    textIndicator = document.getElementById("text-indicator"),
+    svgNamespace = "http://www.w3.org/2000/svg";
   let connection,
     retry,
     connectTimeout,
@@ -12,7 +16,38 @@
     channels = [],
     selected = null,
     initialized = false,
+    textPending = false,
     playback = { channelId: null, active: false, phase: "idle" };
+  const audioLabels = {
+    idle: ["pause", "Audio paused"],
+    paused: ["pause", "Audio paused"],
+    waiting: ["waiting", "Audio waiting"],
+    connecting: ["loading", "Loading audio…"],
+    playing: ["playing", "Audio playing"],
+    error: ["error", "Audio unavailable"],
+  };
+  function setIndicator(element, icon, label) {
+    element.dataset.icon = icon;
+    element.querySelector("use").setAttribute("href", "#listener-" + icon);
+    const caption = element.querySelector("span");
+    if (caption.textContent !== label) caption.textContent = label;
+  }
+  function updateTextIndicator() {
+    if (!selected) return;
+    if (connection?.readyState !== WebSocket.OPEN) {
+      setIndicator(textIndicator, "loading", "Reconnecting text…");
+    } else if (textPending) {
+      setIndicator(textIndicator, "loading", "Loading text…");
+    } else if (playback.state === "error") {
+      setIndicator(textIndicator, "error", "Text unavailable");
+    } else if (!text.hidden) {
+      setIndicator(textIndicator, "ready", "Text available");
+    } else if (playback.state === "live") {
+      setIndicator(textIndicator, "loading", "Waiting for text…");
+    } else {
+      setIndicator(textIndicator, "waiting", "Text awaiting broadcast");
+    }
+  }
   function syncPlayback() {
     for (const tile of grid.children) {
       const channel = channels.find(
@@ -20,13 +55,25 @@
       );
       if (!channel) continue;
       const current = playback.channelId === channel.id;
+      const canPause = current && playback.wanted;
       tile.dataset.playback = current ? playback.phase : "idle";
+      tile.querySelector("use").setAttribute(
+        "href", canPause ? "#listener-pause" : "#listener-play",
+      );
       tile.setAttribute("aria-pressed", String(channel.id === selected));
       const label =
-        (current && playback.wanted ? "Pausar " : "Ouvir ") +
+        (canPause ? "Pausar " : "Ouvir ") +
         channel.nativeName;
       tile.setAttribute("aria-label", label);
       tile.title = label;
+    }
+    channelStatus.hidden = !selected;
+    if (selected) {
+      const { phase, channelId, state } = playback;
+      const audioPhase = channelId !== selected ? "idle" :
+        phase === "waiting" && state === "error" ? "error" : phase;
+      setIndicator(audioIndicator, ...audioLabels[audioPhase]);
+      updateTextIndicator();
     }
   }
   window.translationPlayer.subscribe((value) => {
@@ -35,6 +82,7 @@
   });
   function showText() {
     text.hidden = !text.textContent.trim();
+    updateTextIndicator();
   }
   function choose(id, notify = true) {
     const channel = channels.find((item) => item.id === id),
@@ -43,6 +91,7 @@
     selected = next;
     grid.dataset.selectedChannel = selected || "";
     if (changed) {
+      textPending = Boolean(selected);
       text.replaceChildren();
       showText();
     }
@@ -93,6 +142,11 @@
         icon.setAttribute("aria-hidden", "true");
         tile.append(icon);
       }
+      const actionIcon = document.createElementNS(svgNamespace, "svg");
+      actionIcon.setAttribute("class", "listener-channel-action");
+      actionIcon.setAttribute("aria-hidden", "true");
+      actionIcon.append(document.createElementNS(svgNamespace, "use"));
+      tile.append(actionIcon);
       tile.onclick = () => {
         notice.textContent = "";
         choose(channel.id);
@@ -140,6 +194,7 @@
         }
       }, 15000);
       document.getElementById("reconnect-portal").hidden = true;
+      updateTextIndicator();
     };
     connection.onmessage = (event) => {
       lastResponse = Date.now();
@@ -181,16 +236,20 @@
         window.translationPlayer.updateState(message.state);
       }
       if (message.reset) text.replaceChildren();
-      if (typeof message.snapshot === "string")
+      if (typeof message.snapshot === "string") {
+        textPending = false;
         text.textContent = message.snapshot;
+      }
       const content = message.content;
       if (content) {
         const follow =
           text.scrollHeight - text.scrollTop - text.clientHeight < 60;
-        if (content.outputTranscription?.text)
+        if (content.outputTranscription?.text) {
+          textPending = false;
           text.append(
             document.createTextNode(content.outputTranscription.text),
           );
+        }
         if (content.turnComplete) text.append(document.createTextNode("\n\n"));
         if (text.textContent.length > 50000)
           text.textContent = text.textContent.slice(-50000);
@@ -203,6 +262,8 @@
       clearTimeout(connectTimeout);
       document.getElementById("reconnect-portal").hidden = false;
       status.textContent = "Texto desconectado. Reconectando…";
+      textPending = Boolean(selected);
+      updateTextIndicator();
       if (!closed) retry = setTimeout(connect, 2500);
     };
     connection.onerror = () => connection.close();

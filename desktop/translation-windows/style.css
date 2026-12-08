@@ -155,3 +155,60 @@
   outline: 2px solid #d91017;
   outline-offset: 3px;
 }
+.listener-symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.listener-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.listener-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #e0e3e8;
+  border-radius: 20px;
+  background: white;
+  color: #4a505b;
+  font-size: 13px;
+}
+.listener-indicator svg,
+.listener-channel-action {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.listener-indicator[data-icon="playing"],
+.listener-indicator[data-icon="ready"] {
+  color: #166534;
+}
+.listener-indicator[data-icon="error"] {
+  color: #ad0d13;
+}
+.listener-channel-action {
+  position: absolute;
+  inset: auto 8px 8px auto;
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 50%;
+  background: white;
+  color: #ad0d13;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .listener-indicator[data-icon="loading"] svg {
+    animation: listener-loading 1s linear infinite;
+  }
+}
+@keyframes listener-loading {
+  to { transform: rotate(360deg); }
+}

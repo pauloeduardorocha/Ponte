@@ -12,6 +12,23 @@
 <div id="broadcast-notice" class="broadcast-notice" role="status" hidden><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="12" width="4" height="8" rx="2"/><rect x="17" y="12" width="4" height="8" rx="2"/></svg><strong>Aguardando a transmissão</strong><p>Assim que começar, a tradução aparecerá aqui. Pode manter esta página aberta.</p></div>
 <p id="reconnect-portal" hidden>O computador da tradução não respondeu. <a href="https://igrejaponte.com/listen-translation">Voltar ao Ponte e reconectar à tradução</a></p>
 <div id="listener-channel" class="listener-channel-grid" data-count="0" role="group" aria-label="Canais de tradução"></div>
+<svg class="listener-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="listener-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+  <symbol id="listener-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+  <symbol id="listener-loading" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-8-8"/></symbol>
+  <symbol id="listener-ready" viewBox="0 0 24 24"><path d="m5 12 5 5L19 8"/></symbol>
+  <symbol id="listener-waiting" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="listener-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4m0 4h.01"/></symbol>
+  <symbol id="listener-playing" viewBox="0 0 24 24"><path d="M5 10v4m5-7v10m4-12v14m5-9v4"/></symbol>
+</svg>
+<div id="listener-status" class="listener-status" lang="en" hidden>
+  <span id="audio-indicator" class="listener-indicator">
+    <svg aria-hidden="true"><use></use></svg><span></span>
+  </span>
+  <span id="text-indicator" class="listener-indicator" role="status">
+    <svg aria-hidden="true"><use></use></svg><span></span>
+  </span>
+</div>
 <audio id="radio" preload="none" aria-label="Áudio do canal de tradução"></audio>
 <div id="text" dir="auto" role="log" aria-live="polite" aria-label="Texto da tradução" hidden></div>
 <span id="radio-status" class="screen-reader-only" role="status"></span><span id="status" class="screen-reader-only" role="status"></span><span id="channel-notice" class="screen-reader-only" role="status"></span>
