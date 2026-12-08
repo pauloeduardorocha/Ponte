@@ -54,6 +54,8 @@ A configuração segue a ordem: autorização inicial do computador e seleção 
 
 O aplicativo escolhe automaticamente o endereço IPv4 privado da rede, considerando a rota do sistema e priorizando interfaces físicas sobre adaptadores virtuais/VPN. O endereço não é um campo de configuração. Link de acesso direto e QR code apontam para a mesma URL pública de audiência na rede local, sem chave Gemini, credencial de administrador ou segredo do apresentador. Para exibir o QR da sessão atual em outra tela, clique em **Abrir página do QR code** no apresentador ou acesse `http://<IP-do-computador>:3210/share` na rede da igreja. O QR é gerado no próprio servidor, sem serviço externo, e não usa localhost ou um IP público. Computador e ouvintes precisam estar numa rede que permita comunicação entre si.
 
+Na página do ouvinte, o ícone de partilha abre a página do QR code em outra aba. O áudio da tradução continua na aba original.
+
 No protocolo local, start-service recebe key e configuration e coordena a conexão dos canais e a publicação; publish-service repete somente a publicação. A URL selecionada é enviada ao apresentador como audienceUrl. /qr/<sala>.svg entrega o QR do endereço atual. A biblioteca de QR é distribuída em um módulo pequeno, com licenças incluídas; o leitor independente jsqr é uma dependência apenas de desenvolvimento. A fonte do módulo está em scripts/translation-windows/qr-entry.mjs e o build em build-qr.mjs.
 
 ## Configuração e uso

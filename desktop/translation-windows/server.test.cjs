@@ -114,6 +114,8 @@ test('the share page exposes the current listener QR without a room in its URL',
   assert.equal(qr.status, 200);
   const { toSvg } = require('./qr-code.cjs');
   assert.equal(await qr.text(), toSvg(`http://${address}:${port}/listen/${instance.room}`));
+  const listener = await fetch(base + `/listen/${instance.room}`);
+  assert.match(await listener.text(), /<a class="listener-share" href="\/share" target="_blank" rel="noopener noreferrer"/);
 });
 
 test('websocket rejects foreign origins', { timeout: 5000 }, async t => {

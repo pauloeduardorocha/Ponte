@@ -136,3 +136,22 @@
 #share-link {
   color: #ad0d13;
 }
+.listener-share {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  margin-inline-start: auto;
+  border: 1px solid #d5d7de;
+  border-radius: 8px;
+  background: white;
+  color: #ad0d13;
+}
+.listener-share:hover {
+  background: #fff0f1;
+}
+.listener-share:focus-visible {
+  outline: 2px solid #d91017;
+  outline-offset: 3px;
+}
