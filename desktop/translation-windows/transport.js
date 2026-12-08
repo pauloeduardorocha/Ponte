@@ -76,15 +76,20 @@
     publish: audienceUrl => { if (authenticated) socket.send(JSON.stringify({ action: 'publish', audienceUrl })); },
     unpublish: () => { if (authenticated) socket.send(JSON.stringify({ action: 'unpublish' })); },
     audio: data => { if (authenticated && socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 128000) socket.send(data); },
-    listen: callback => callbacks.push(callback)
+    listen: callback => {
+      callbacks.push(callback);
+      if (callbacks.length === 1) connectPresenter();
+    }
   };
-  if (window.ponteDesktop) {
+  function connectPresenter() {
+    if (!window.ponteDesktop) {
+      connect();
+      return;
+    }
     void window.ponteDesktop.getPresenterCredential().then(credential => {
       if (!credential) throw Error('Credencial local indisponível.');
       token = credential;
       connect();
     }).catch(() => notify({ error: 'Não foi possível iniciar o apresentador local. Consulte Ajuda → Abrir pasta de logs.' }));
-  } else {
-    connect();
   }
 })();

@@ -253,7 +253,7 @@ function stop(message = "Transmissão parada") {
   renderChannels();
 }
 async function microphones() {
-  const devices = await navigator.mediaDevices.enumerateDevices(),
+  const devices = await navigator.mediaDevices?.enumerateDevices() ?? [],
     selected = $("microphone").value;
   $("microphone").replaceChildren(new Option("Microfone padrão", ""));
   for (const device of devices.filter((item) => item.kind === "audioinput"))
@@ -267,6 +267,8 @@ async function microphones() {
     $("microphone").value = selected;
 }
 function acquireMicrophone() {
+  if (!navigator.mediaDevices?.getUserMedia)
+    throw Error("O microfone não está disponível nesta janela.");
   return navigator.mediaDevices.getUserMedia({
     audio: {
         deviceId: $("microphone").value
@@ -293,7 +295,7 @@ function watchMicrophone(input) {
   track.addEventListener("ended", () => lostMicrophone(input), { once: true });
   if (track.readyState === "ended") lostMicrophone(input);
 }
-navigator.mediaDevices.addEventListener("devicechange", async () => {
+navigator.mediaDevices?.addEventListener("devicechange", async () => {
   const input = stream;
   if (!active || !input) return;
   try {

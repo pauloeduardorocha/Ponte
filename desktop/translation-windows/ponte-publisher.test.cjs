@@ -115,6 +115,8 @@ test('presenter forwards Windows connectivity recovery after authentication and 
     location: { hash: '#test', protocol: 'http:', host: 'localhost', pathname: '/' },
     setTimeout: callback => callback(),
   });
+  assert.equal(socket, undefined, 'the renderer must subscribe before opening the socket');
+  window.translator.listen(() => {});
   const authenticate = () => socket.onmessage({data: '{"authenticated":true}'});
   events.online();
   assert.deepEqual(actions, []);
@@ -132,7 +134,7 @@ test('the installed presenter connects on a clean URL using its preload credenti
   const vm = require('node:vm');
   const fs = require('node:fs');
   const token = 'a'.repeat(64);
-  const frames = [];
+  const frames = [], notifications = [];
   let socket;
   const window = { addEventListener() {} };
   vm.runInNewContext(fs.readFileSync(__dirname + '/presenter-preload.cjs', 'utf8'), {
@@ -146,6 +148,7 @@ test('the installed presenter connects on a clean URL using its preload credenti
   });
   const script = fs.readFileSync(__dirname + '/transport.js', 'utf8');
   for (let reload = 0; reload < 2; reload++) {
+    socket = undefined;
     vm.runInNewContext(script, {
       window, location: { hash: '', protocol: 'http:', host: '127.0.0.1:3210', pathname: '/presenter' },
       WebSocket: class {
@@ -157,7 +160,12 @@ test('the installed presenter connects on a clean URL using its preload credenti
       },
     });
     await new Promise(setImmediate);
+    assert.equal(socket, undefined, 'a delayed renderer must not miss the handshake');
+    window.translator.listen(message => notifications.push(message.authenticated));
+    await new Promise(setImmediate);
     socket.onopen();
+    socket.onmessage({ data: '{"authenticated":true}' });
   }
   assert.deepEqual(frames.map(frame => frame.token), [token, token]);
+  assert.deepEqual(notifications, [true, true]);
 });
