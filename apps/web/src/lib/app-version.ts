@@ -1,2 +1,2 @@
 /** Increment for every application change; shared by the footer and error reports. */
-export const APP_VERSION = '1.13.23';
+export const APP_VERSION = '1.13.24';
