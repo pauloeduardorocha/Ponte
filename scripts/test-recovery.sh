@@ -49,13 +49,33 @@ if restic backup --host ponte --tag failure-test --stdin-from-command -- sh -c '
 [[ "$(restic snapshots --json)" == "$before" ]]
 restic check --read-data
 restic forget --host ponte --tag ponte-database --group-by host,paths --keep-within 7d --keep-weekly 4 --keep-monthly 3 --dry-run
+# Explicit IDs must not fall back to a valid backup or bypass its metadata.
+synthetic_snapshot() {
+  local host=$1 tag=$2 archive=$3
+  printf 'not a Ponte backup' |
+    restic backup --host "$host" --tag "$tag" --json --stdin --stdin-filename "$archive" |
+    jq -er 'select(.message_type == "summary") | .snapshot_id'
+}
+wrong_host=$(synthetic_snapshot other ponte-database ponte-v3.tar)
+wrong_tag=$(synthetic_snapshot ponte unrelated ponte-v3.tar)
+wrong_path=$(synthetic_snapshot ponte ponte-database unexpected.tar)
+printf -v unknown_id '%064d' 0
 createdb ponte_restore_drill
 export PGDATABASE=ponte_restore_drill RESTORE_EXPECTED_HOST=127.0.0.1
 if RESTIC_PASSWORD=incorrect bash /tmp/restore-database.sh; then exit 1; fi
+for invalid in "$wrong_host" "$wrong_tag" "$wrong_path" "$unknown_id"; do
+  invalid_repository=$RESTIC_REPOSITORY
+  # The rclone backend retries missing full IDs; use the same local repo directly.
+  if [[ "$invalid" == "$unknown_id" ]]; then invalid_repository=${RESTIC_REPOSITORY#rclone:local:}; fi
+  if RESTIC_REPOSITORY="$invalid_repository" RESTORE_SNAPSHOT="$invalid" bash /tmp/restore-database.sh >/tmp/invalid-snapshot.log 2>&1; then exit 1; fi
+  grep -Eq 'Snapshot must identify exactly one Ponte database backup|Unable to resolve the requested snapshot' /tmp/invalid-snapshot.log
+  if RESTIC_REPOSITORY="$invalid_repository" SNAPSHOT_PREFIX="${invalid:0:16}" bash /tmp/rehearse-recovery.sh >/tmp/invalid-snapshot.log 2>&1; then exit 1; fi
+  grep -Eq 'Snapshot must identify exactly one Ponte database backup|Unable to resolve the requested snapshot' /tmp/invalid-snapshot.log
+done
 bash /tmp/restore-database.sh
 fingerprint > /tmp/after.txt
 diff -u /tmp/before.txt /tmp/after.txt
 # Refuse an existing database even with a valid archive.
 if bash /tmp/restore-database.sh; then exit 1; fi
-SNAPSHOT_PREFIX="$RESTORE_SNAPSHOT" bash /tmp/rehearse-recovery.sh
+SNAPSHOT_PREFIX="${RESTORE_SNAPSHOT:0:16}" bash /tmp/rehearse-recovery.sh
 echo "All tables and binary documents recovered; elapsed=${SECONDS}s (started=${started}s)."

@@ -21,8 +21,9 @@ POSTGRES_PASSWORD=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 export POSTGRES_PASSWORD
 export PGPASSWORD="$POSTGRES_PASSWORD"
 started=$SECONDS
-snapshots=$(restic snapshots --host ponte --tag ponte-database --json "$SNAPSHOT_PREFIX")
-RESTORE_SNAPSHOT=$(printf '%s' "$snapshots" | jq -er 'if length == 1 and (.[0].paths == ["/ponte.dump"] or .[0].paths == ["/ponte-v2.tar"] or .[0].paths == ["/ponte-v3.tar"]) and .[0].hostname == "ponte" and ((.[0].tags // []) | index("ponte-database") != null) then .[0].id else error("Snapshot must identify exactly one Ponte database backup") end')
+source "$script_dir/recovery-snapshot.sh"
+snapshot=$(ponte_recovery_snapshot "$SNAPSHOT_PREFIX")
+RESTORE_SNAPSHOT=$(jq -er '.id' <<<"$snapshot")
 export RESTORE_SNAPSHOT
 restic check
 # Bootstrap the isolated cluster directly. This works both in a fresh recovery

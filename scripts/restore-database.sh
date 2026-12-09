@@ -17,12 +17,14 @@ export PGCONNECT_TIMEOUT=20
 [[ "$(psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','p','v','m','S','f')")" == 0 ]] || {
   echo 'Recovery database must be empty.' >&2; exit 1;
 }
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/recovery-snapshot.sh"
+snapshot=$(ponte_recovery_snapshot "$RESTORE_SNAPSHOT")
+paths=$(jq -er '.paths[0]' <<<"$snapshot")
 # Decrypt only onto tmpfs, then restore after restic has verified the download.
 [[ "$(stat -f -c %T /dev/shm)" == tmpfs ]] || { echo '/dev/shm must be tmpfs.' >&2; exit 1; }
 restore_dir=$(mktemp -d /dev/shm/ponte-restore.XXXXXXXX)
 trap 'rm -rf -- "$restore_dir"' EXIT
-paths=$(restic snapshots "$RESTORE_SNAPSHOT" --host ponte --tag ponte-database --json | jq -er 'if length == 1 then .[0].paths | join(",") else error("Unknown snapshot") end')
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$restore_dir"
 case "$paths" in
   /ponte.dump)

@@ -181,6 +181,7 @@ try {
       'backup-database.sh',
       'incremental-backup.py',
       'restore-database.sh',
+      'recovery-snapshot.sh',
       'test-recovery.sh',
       'rehearse-recovery.sh',
     ]) {
