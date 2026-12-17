@@ -2,7 +2,8 @@ name: Encrypted database backup
 
 on:
   schedule:
-    - cron: '23 */6 * * *'
+    # Daily trigger; the cadence job selects alternate UTC days (48 hours).
+    - cron: '23 12 * * *'
   workflow_dispatch:
     inputs:
       initialize:
@@ -18,8 +19,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  backup:
+  cadence:
     if: vars.PONTE_BACKUPS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - name: Check 48-hour cadence
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Unix days avoid irregular gaps at month/year boundaries.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || (( ($(date -u +%s) / 86400) % 2 == 0 )); then
+            echo 'due=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'due=false' >> "$GITHUB_OUTPUT"
+            echo 'Backup not scheduled for this UTC day.'
+          fi
+
+  backup:
+    needs: cadence
+    if: needs.cadence.outputs.due == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
