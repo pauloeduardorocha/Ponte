@@ -15,12 +15,16 @@ Política operacional proposta, a confirmar com o responsável pela operação:
 | Item                 | Política                                                                                                          |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Responsável          | Administrador do projeto Ponte; definir um substituto com acesso de recuperação                                   |
-| Frequência           | A cada 6 horas, minuto 23, UTC                                                                                    |
-| RPO externo desejado | 6 horas mais duração do backup e atraso do agendamento                                                            |
+| Frequência           | A cada 48 horas, às 12:23 UTC, em dias alternados                                                                 |
+| RPO externo desejado | 48 horas mais duração do backup e atraso do agendamento                                                           |
 | RTO desejado         | Até 2 horas; ainda não demonstrado com dados e infraestrutura de produção                                         |
 | Retenção             | Todas as cópias de 7 dias, uma semanal por 4 semanas, uma mensal por 3 meses                                      |
 | Ensaio               | Local em cada CI; mensalmente a partir de uma cópia real do Drive                                                 |
 | Alerta               | Falha do workflow pelo GitHub Actions; administrador precisa habilitar notificações e conferir atraso de execução |
+
+O GitHub Actions dispara uma verificação diária às 12:23 UTC; o backup só roda
+em dias alternados (paridade do dia UTC desde 1970), inclusive na transição de
+meses e anos. A execução manual continua disponível em qualquer dia.
 
 Agendamentos GitHub podem atrasar e ser desativados por inatividade; isso não é
 um SLA de RPO. Monitorização externa de ausência de execução permanece pendente.
@@ -30,7 +34,7 @@ acesso ao substituto. Sem essa senha não é possível recuperar as cópias.
 ## O que está incluído
 
 O script exige `PRIVATE_STORAGE_DRIVER=database`, modo persistente usado pela
-aplicação na Vercel. A cada seis horas, o backup descobre as tabelas de dados
+aplicação na Vercel. A cada 48 horas, o backup descobre as tabelas de dados
 da aplicação em todos os esquemas de utilizador, incluindo histórico Prisma,
 auditoria, anexos e buffers temporários. Usa um único snapshot do PostgreSQL.
 Na primeira cópia v3 lê todas as linhas. Nas seguintes recebe um identificador
